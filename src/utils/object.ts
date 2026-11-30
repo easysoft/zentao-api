@@ -1,6 +1,12 @@
-/** 判断值是否为普通对象（非数组、非 null）。 */
+/** 判断值是否为非数组、非 null 的对象。 */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object') return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
 }
 
 /** 判断值是否为“空”（undefined、null 或空字符串）。 */

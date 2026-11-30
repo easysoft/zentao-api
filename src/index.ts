@@ -13,16 +13,15 @@ export {
 export * from './registered-api.js';
 export { supportsFileBinding } from './request/version.js';
 export { extractFileIdFromUrl, parseFileUrl, type ParsedFileUrl } from './url.js';
+export { createLink, parseLink } from './utils/link.js';
+export { extractFileIdsFromHtml } from './utils/html.js';
 export {
-  createLink,
-  extractFileIdsFromHtml,
-  parseLink,
   pickFields,
   pickFieldsSingle,
   filterData,
   searchData,
   sortData,
   processData,
-} from './utils/index.js';
+} from './utils/data.js';
 export { BUILD, VERSION } from './version.js';
 export type * from './types/index.js';

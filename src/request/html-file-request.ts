@@ -4,7 +4,7 @@ import { importNodeModule, isNodeRuntime } from '../misc/environment.js';
 import { assertSupportedVersion } from '../misc/zentao-version.js';
 import { resolveResultObjectType } from '../modules/result-object-type.js';
 import type { FileHandlingOptions, FileUploadSource, FileWarning, LinkProfile, ModuleActionRequest, ResolvedFile, WriteOutcome } from '../types/index.js';
-import { isRecord } from '../utils/object.js';
+import { isPlainObject, isRecord } from '../utils/object.js';
 import { createLink, parseLink } from '../utils/link.js';
 import { parseHtmlFiles, rewriteHtmlFiles, type HtmlFileReference, type HtmlFileReplacement } from './html-files.js';
 import { inferExtension, normalizeFilename } from './prepare-body.js';
@@ -38,10 +38,6 @@ function mayBeFileLink(path: string): boolean {
   let decoded = path;
   try { decoded = decodeURIComponent(path); } catch { /* use the original path */ }
   return /file.*read|read.*file/i.test(decoded);
-}
-
-function plainRecord(value: unknown): value is Record<string, unknown> {
-  return isRecord(value) && [null, Object.prototype].includes(Object.getPrototypeOf(value));
 }
 
 async function newFileUid(): Promise<string> {
@@ -301,7 +297,7 @@ export class HtmlFileRequest {
     const extra = { uid: this.uid, fileIDs, fileWarnings: [...this.warnings] };
     if (error instanceof ZentaoError) {
       const failure = new ZentaoError(error.code, error.params, {
-        ...(plainRecord(error.details) ? error.details : { cause: error.details }), ...extra,
+        ...(!Array.isArray(error.details) && isPlainObject(error.details) ? error.details : { cause: error.details }), ...extra,
       });
       return Object.defineProperty(failure, 'cause', { value: error, configurable: true });
     }

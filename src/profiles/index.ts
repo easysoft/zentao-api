@@ -1,6 +1,7 @@
 import { ZentaoError } from '../misc/errors.js';
 import { importNodeModule, isNodeRuntime } from '../misc/environment.js';
-import { isRecord, normalizeSiteUrl } from '../utils/index.js';
+import { isRecord } from '../utils/object.js';
+import { normalizeSiteUrl } from '../utils/url.js';
 import { withProfileFileLock } from './file-lock.js';
 import type { ServerConfig, ZentaoProfile, ZentaoProfileRecord, ZentaoProfilesStore } from '../types/index.js';
 

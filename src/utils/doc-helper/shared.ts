@@ -1,3 +1,4 @@
+import { isRecord } from '../object.js';
 import type {
   BlockSnapshot,
   ConvertOptions,
@@ -20,10 +21,6 @@ const DEFAULT_MAX_DEPTH = 256;
 const MAX_ALLOWED_DEPTH = 1000;
 const DEFAULT_MAX_BLOCKS = 50_000;
 const MAX_ALLOWED_BLOCKS = 1_000_000;
-
-export function isRecord(value: unknown): value is JsonRecord {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 export function toRecord(value: unknown): JsonRecord {
   return isRecord(value) ? value : {};

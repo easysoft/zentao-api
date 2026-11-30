@@ -5,7 +5,8 @@ import { assertInsecureSupported, fetchWithInsecureTls } from '../misc/environme
 import { getGlobalOptions, setGlobalOptions } from '../misc/global-options.js';
 import { getWriteAttempt, isWriteRejectionStatus } from './write-attempt.js';
 import { getProfileOrThrow, saveLoginProfile, switchProfile, updateProfileServerConfig } from '../profiles/index.js';
-import { isRecord, normalizeSiteUrl } from '../utils/index.js';
+import { isPlainObject, isRecord } from '../utils/object.js';
+import { normalizeSiteUrl } from '../utils/url.js';
 import type {
   ActionAssistant,
   ClientRequestOptions,
@@ -69,12 +70,6 @@ function buildUrl(baseUrl: string, path: string, query?: ClientRequestOptions['q
   }
 
   return url.toString();
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object') return false;
-  const prototype = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
 }
 
 function isInstanceOfGlobal(value: unknown, name: 'FormData' | 'URLSearchParams' | 'Blob' | 'ReadableStream'): boolean {

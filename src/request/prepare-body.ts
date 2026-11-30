@@ -6,7 +6,7 @@ import type {
   FileUploadPathInput,
   ModuleActionRequest,
 } from '../types/index.js';
-import { isRecord } from '../utils/index.js';
+import { isRecord } from '../utils/object.js';
 
 /** 本地路径上传的默认大小上限（50 MiB）。 */
 export const DEFAULT_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;

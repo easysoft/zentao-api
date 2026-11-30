@@ -1,6 +1,6 @@
 import { ZentaoError } from '../misc/errors.js';
 import type { ListPagerInfo, ModuleAction, ModuleActionRequest, RequestProcessOptions } from '../types/index.js';
-import { getNestedValue, isBlank, isRecord } from '../utils/index.js';
+import { getNestedValue, isBlank, isRecord } from '../utils/object.js';
 
 const SCOPE_MAP: Record<string, string> = {
   product: 'products',

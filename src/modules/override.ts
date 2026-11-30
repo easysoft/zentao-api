@@ -1,7 +1,7 @@
 import { extendModuleAction, defineModules, defineModuleActions } from './define.js';
 import { extractResult } from './resolve.js';
 import { snapshotToMarkdown } from '../utils/doc-helper/markdown.js';
-import { isRecord } from '../utils/index.js';
+import { isRecord } from '../utils/object.js';
 import type { request as moduleRequest } from '../request/index.js';
 import { classifyWriteReceipt } from '../request/write-outcome.js';
 import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';

@@ -1,5 +1,5 @@
 import { parseFragment, type DefaultTreeAdapterMap, type Token } from 'parse5';
-import { parseFileIdFromUrl } from './url.js';
+import { parseFileRoute } from './file-url.js';
 
 interface HtmlImage {
   src: string;
@@ -51,7 +51,7 @@ export function findHtmlImages(html: string): HtmlImage[] {
 export function extractFileIdsFromHtml(html: string, siteUrl: string): [imgSrc: string, zentaoFileID: number][] {
   const files: [string, number][] = [];
   for (const { src } of findHtmlImages(html)) {
-    const id = parseFileIdFromUrl(src, siteUrl, 'imageSrc');
+    const id = parseFileRoute(src, siteUrl, 'imageSrc')?.fileID;
     if (id !== undefined) files.push([src, id]);
   }
   return files;

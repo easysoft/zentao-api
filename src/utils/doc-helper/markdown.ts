@@ -1,3 +1,4 @@
+import { isRecord } from '../object.js';
 import { deltaToMarkdown } from './inline.js';
 import {
   blockChildren,
@@ -5,7 +6,6 @@ import {
   escapeMarkdownMath,
   formatFileSize,
   isEdgelessOnly,
-  isRecord,
   normalizeSnapshot,
   pageTitleDelta,
   plainText,
