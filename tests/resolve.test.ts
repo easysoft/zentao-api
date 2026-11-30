@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import {
   defineModules,
-  getModule,
   getModuleAction,
   getModuleActionParams,
   getObjectProps,
@@ -10,6 +9,10 @@ import {
 } from '../src/index';
 import { resetModuleDefinitions } from '../src/modules/registry';
 import { extractPager, extractResult, resolveActionRequest } from '../src/modules/resolve';
+
+function resolveRegisteredAction(module: string, action: string, params?: Record<string, unknown>) {
+  return resolveActionRequest(module, getModuleAction(module, action)!, params);
+}
 
 afterEach(() => {
   resetModuleDefinitions();
@@ -57,7 +60,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    const command = resolveActionRequest(getModule('workitem')!, 'list', {
+    const command = resolveRegisteredAction('workitem', 'list', {
       productID: 1,
       projectID: '2',
       executionID: '3',
@@ -87,7 +90,7 @@ describe('resolveActionRequest', () => {
       }],
     });
 
-    expect(resolveActionRequest(getModule('widget')!, 'list').query).toEqual({});
+    expect(resolveRegisteredAction('widget', 'list').query).toEqual({});
   });
 
   test('omits a scoped-list default when source operations disagree', () => {
@@ -97,7 +100,7 @@ describe('resolveActionRequest', () => {
     expect(browseType?.defaultValue).toBeUndefined();
     expect(browseType?.description).toBe('状态');
     expect(browseType?.options?.[0]?.value).toBe('allstory');
-    expect(resolveActionRequest(getModule('story')!, 'list', { productID: 1 }).query)
+    expect(resolveRegisteredAction('story', 'list', { productID: 1 }).query)
       .not.toHaveProperty('browseType');
   });
 
@@ -111,7 +114,7 @@ describe('resolveActionRequest', () => {
       style: 'deepObject',
       explode: true,
     }));
-    expect(resolveActionRequest(getModule('user')!, 'list', { filters }).query).toEqual({ filters });
+    expect(resolveRegisteredAction('user', 'list', { filters }).query).toEqual({ filters });
   });
 
   test('preserves generated request body examples', () => {
@@ -147,7 +150,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    const command = resolveActionRequest(getModule('workitem')!, 'list', {
+    const command = resolveRegisteredAction('workitem', 'list', {
       scope: 'products',
       scopeID: 1,
     });
@@ -181,7 +184,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    const command = resolveActionRequest(getModule('workitem')!, 'list', {
+    const command = resolveRegisteredAction('workitem', 'list', {
       scope: 'products',
       scopeID: 1,
       executionID: 9,
@@ -216,7 +219,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    const command = resolveActionRequest(getModule('workitem')!, 'list', {
+    const command = resolveRegisteredAction('workitem', 'list', {
       scope: 'products',
       productID: 7,
     });
@@ -250,7 +253,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    expect(() => resolveActionRequest(getModule('workitem')!, 'list', {
+    expect(() => resolveRegisteredAction('workitem', 'list', {
       scope: 'product',
       scopeID: 1,
     })).toThrowError(expect.objectContaining({ code: 'E_INVALID_PARAM' }));
@@ -278,7 +281,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    const command = resolveActionRequest(getModule('widget')!, 'transition', { id: '42' });
+    const command = resolveRegisteredAction('widget', 'transition', { id: '42' });
 
     expect(command.path).toBe('/widgets/archive/42');
     expect(command.id).toBe(42);
@@ -314,7 +317,7 @@ describe('resolveActionRequest', () => {
     };
     defineModules(formModule);
 
-    const command = resolveActionRequest(getModule('form')!, 'create', {
+    const command = resolveRegisteredAction('form', 'create', {
       data: '{"name":"from data","estimate":"8"}',
       enabled: 'false',
       tags: 'api,sdk',
@@ -357,7 +360,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    const command = resolveActionRequest(getModule('flagform')!, 'create', {
+    const command = resolveRegisteredAction('flagform', 'create', {
       enabled: '0',
       archived: 'off',
       visible: '1',
@@ -394,7 +397,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    expect(() => resolveActionRequest(getModule('strictflagform')!, 'create', {
+    expect(() => resolveRegisteredAction('strictflagform', 'create', {
       enabled: 'maybe',
     })).toThrowError(expect.objectContaining({ code: 'E_INVALID_PARAM' }));
   });
@@ -425,7 +428,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    const command = resolveActionRequest(getModule('iteration')!, 'create', {
+    const command = resolveRegisteredAction('iteration', 'create', {
       data: {
         name: 'iteration 1',
         plans: { '1': [2] },
@@ -465,7 +468,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    const command = resolveActionRequest(getModule('nullableform')!, 'update', {
+    const command = resolveRegisteredAction('nullableform', 'update', {
       id: 1,
       data: {
         title: null,
@@ -506,7 +509,7 @@ describe('resolveActionRequest', () => {
       ],
     });
 
-    expect(() => resolveActionRequest(getModule('requiredform')!, 'create', {})).toThrow('name');
+    expect(() => resolveRegisteredAction('requiredform', 'create', {})).toThrow('name');
   });
 });
 

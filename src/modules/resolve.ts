@@ -1,7 +1,6 @@
 import { ZentaoError } from '../misc/errors.js';
-import type { ListPagerInfo, ModuleAction, ModuleActionRequest, ModuleDefinition, RequestProcessOptions } from '../types/index.js';
+import type { ListPagerInfo, ModuleAction, ModuleActionRequest, RequestProcessOptions } from '../types/index.js';
 import { getNestedValue, isBlank, isRecord } from '../utils/index.js';
-import { getModuleAction } from './registry.js';
 
 const SCOPE_MAP: Record<string, string> = {
   product: 'products',
@@ -118,7 +117,7 @@ function coerceValue(value: unknown, type: string | undefined, paramName: string
 
 /** 解析路径占位符的取值：scope 列表前缀、对象 ID，以及默认值补齐。 */
 function resolvePathValues(
-  module: ModuleDefinition,
+  moduleName: string,
   action: ModuleAction,
   params: Record<string, unknown>,
 ): { values: Record<string, string | number>; id?: number } {
@@ -135,7 +134,7 @@ function resolvePathValues(
 
   // 对象 ID 可来自 `id`、`{module}ID` 或路径中的 `xxxID` 占位符。
   const idParamName = pathParamNames.find((key) => key.endsWith('ID') && key !== 'scopeID');
-  const idValue = params.id ?? params[`${module.name}ID`] ?? (idParamName ? params[idParamName] : undefined);
+  const idValue = params.id ?? params[`${moduleName}ID`] ?? (idParamName ? params[idParamName] : undefined);
   const idNumber = idValue === undefined ? Number.NaN : Number(idValue);
   const id = Number.isNaN(idNumber) ? undefined : idNumber;
   if (idParamName && id !== undefined) {
@@ -213,19 +212,15 @@ function buildRequestBody(action: ModuleAction, params: Record<string, unknown>)
   return data;
 }
 
-/** 将模块名、动作名和调用参数解析为实际 API 请求路径、查询参数和请求体。 */
+/** 将已选择的动作定义和调用参数解析为实际 API 请求路径、查询参数和请求体。 */
 export function resolveActionRequest(
-  module: ModuleDefinition,
-  actionName: string,
+  moduleName: string,
+  action: ModuleAction,
   params: Record<string, unknown> = {},
 ): ModuleActionRequest {
-  const action = getModuleAction(module.name, actionName);
-  if (!action) {
-    throw new ZentaoError('E_INVALID_ACTION', { module: module.name, action: actionName });
-  }
-  const { values, id } = resolvePathValues(module, action, params);
+  const { values, id } = resolvePathValues(moduleName, action, params);
   return {
-    module: module.name,
+    module: moduleName,
     action,
     params,
     path: resolvePath(action, values),

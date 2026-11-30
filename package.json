@@ -19,6 +19,7 @@
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "sideEffects": [
+    "./dist/modules/registry.js",
     "./dist/browser-global.js",
     "./dist/browser/zentao-api.global.js"
   ],

@@ -271,7 +271,7 @@ async function apiRequest(
   const action = getModuleAction(moduleName, actionName)!;
   let route: string | undefined;
   try {
-    const command = resolveActionRequest(getModule(moduleName)!, actionName, params);
+    const command = resolveActionRequest(moduleName, action, params);
     route = `${action.method?.toUpperCase()} ${command.path.replace(/\/\d+(?=\/|$)/g, '/{id}')}`;
     const response = await request(requestName, params, requestOptions);
     validateRealEnvResponse(response, action.resultType === 'list' ? 'list' : action.method === 'get' ? action.resultType : undefined);

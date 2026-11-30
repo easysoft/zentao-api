@@ -4,6 +4,7 @@
 // - ./define         —— 定义/写入模块（defineModules / defineModuleActions / extendModuleAction）。
 // - ./override       —— 内置覆盖/扩展（基于 define，随 SDK 发布并在加载/重置时自动应用）。
 // - ./query          —— 获取模块信息（getModule / getModuleAction / getModuleNames / isModuleName）。
+import { request } from '../request/index.js';
 import { applyBuiltinOverrides } from './override.js';
 import { resetState } from './registry-store.js';
 
@@ -14,12 +15,12 @@ export {
   extendModuleAction,
 } from './define.js';
 
-applyBuiltinOverrides();
+applyBuiltinOverrides(request);
 
 /** 将运行时注册表还原为生成的模块和 SDK 内置覆盖。 @internal */
 export function resetModuleDefinitions(): void {
   resetState();
-  applyBuiltinOverrides();
+  applyBuiltinOverrides(request);
 }
 
 export {

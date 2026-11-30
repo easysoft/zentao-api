@@ -22,20 +22,20 @@ test('activity lists leave server defaults unset and forward explicit browse typ
   const actions = module.actions.filter(action => action.name.startsWith('activity'));
   expect(actions).toHaveLength(13);
   for (const action of actions) {
-    expect(resolveActionRequest(module, action.name).query).not.toHaveProperty('browseType');
-    expect(resolveActionRequest(module, action.name, { browseType: 'openedBy' }).query)
+    expect(resolveActionRequest(module.name, action).query).not.toHaveProperty('browseType');
+    expect(resolveActionRequest(module.name, action, { browseType: 'openedBy' }).query)
       .toMatchObject({ browseType: 'openedBy' });
   }
 });
 
 test('audit plan defaults match their options without changing case-sensitive task filters', () => {
-  const module = getModule('my')!;
-  const browseType = getModuleAction('my', 'auditPlans')!.params!.find(param => param.name === 'browseType')!;
+  const auditPlans = getModuleAction('my', 'auditPlans')!;
+  const browseType = auditPlans.params!.find(param => param.name === 'browseType')!;
   expect(browseType.defaultValue).toBe('mychecking');
   expect(browseType.options!.map(option => option.value)).toContain(browseType.defaultValue);
-  expect(resolveActionRequest(module, 'auditPlans').query).toMatchObject({ browseType: 'mychecking' });
-  expect(resolveActionRequest(module, 'auditPlans', { browseType: 'checked' }).query).toMatchObject({ browseType: 'checked' });
-  expect(resolveActionRequest(module, 'tasks').query).toMatchObject({ browseType: 'assignedTo' });
+  expect(resolveActionRequest('my', auditPlans).query).toMatchObject({ browseType: 'mychecking' });
+  expect(resolveActionRequest('my', auditPlans, { browseType: 'checked' }).query).toMatchObject({ browseType: 'checked' });
+  expect(resolveActionRequest('my', getModuleAction('my', 'tasks')!).query).toMatchObject({ browseType: 'assignedTo' });
 });
 
 test('workflow definitions coexist with contract actions and preserve child paths and JSON writes', async () => {
@@ -59,7 +59,7 @@ test('workflow definitions coexist with contract actions and preserve child path
     expect(getModuleAction('workflow', 'list')!.path).toBe('/workflow/contract');
     expect(getModuleAction('workflow', 'create')!.path).toBe('/workflow/contract');
     for (const name of ['fields', 'actions', 'labels', 'tables']) {
-      expect(resolveActionRequest(getModule('workflow')!, name, { module: 'contract' }).path)
+      expect(resolveActionRequest('workflow', getModuleAction('workflow', name)!, { module: 'contract' }).path)
         .toBe(`/workflows/contract/${name}`);
     }
   } finally { server.stop(true); }
@@ -141,8 +141,9 @@ test('relation unlink deletes by the relation ID returned by the list action', a
       { method: 'GET', path: '/api.php/v2/relations/story/1' },
       { method: 'DELETE', path: '/api.php/v2/relations/8' },
     ]);
-    expect(Object.keys(getModuleAction('relation', 'unlink')!.pathParams!)).toEqual(['relationID']);
-    expect(() => resolveActionRequest(getModule('relation')!, 'unlink', {
+    const unlink = getModuleAction('relation', 'unlink')!;
+    expect(Object.keys(unlink.pathParams!)).toEqual(['relationID']);
+    expect(() => resolveActionRequest('relation', unlink, {
       objectType: 'story', objectID: 1, relatedObjectType: 'task', relatedObjectID: 3, relationName: '实现',
     })).toThrow(expect.objectContaining({ code: 'E_MISSING_PARAM', message: 'Missing required parameter: relationID' }));
   } finally { server.stop(true); }
@@ -199,8 +200,8 @@ test.each([
   ['nc', 'ncs', 'ncs'],
   ['opportunity', 'opportunities', 'opportunities'],
 ])('%s lists resolve both project and execution scopes', (moduleName, resource, getter) => {
-  const module = getModule(moduleName)!;
-  expect(resolveActionRequest(module, 'list', { projectID: 2 }).path).toBe(`/projects/2/${resource}`);
-  expect(resolveActionRequest(module, 'list', { executionID: 3 }).path).toBe(`/executions/3/${resource}`);
-  expect(getModuleAction(moduleName, 'list')!.resultGetter).toBe(getter);
+  const list = getModuleAction(moduleName, 'list')!;
+  expect(resolveActionRequest(moduleName, list, { projectID: 2 }).path).toBe(`/projects/2/${resource}`);
+  expect(resolveActionRequest(moduleName, list, { executionID: 3 }).path).toBe(`/executions/3/${resource}`);
+  expect(list.resultGetter).toBe(getter);
 });

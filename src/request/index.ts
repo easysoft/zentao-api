@@ -15,7 +15,7 @@ import type {
   ResponseData,
   WorkHourSettings,
 } from '../types/index.js';
-import { getModule, getModuleAction } from '../modules/registry.js';
+import { findModuleAction, getModule } from '../modules/query.js';
 import type { BuiltinActionMeta, BuiltinModuleName } from '../modules/generated.js';
 import { explicitBodyFieldSource, extractPager, extractResult, parseRequestData, resolveActionRequest } from '../modules/resolve.js';
 import { isRecord, processData } from '../utils/index.js';
@@ -367,7 +367,7 @@ async function requestInternal<T = unknown>(
   const client = options.client ?? globals.client;
   const { moduleName, actionName, id } = splitRequestName(name);
   const module = getModule(moduleName);
-  const action = getModuleAction(moduleName, actionName);
+  const action = module && findModuleAction(module, actionName);
   const write = action && action.type !== 'get' && action.type !== 'list' && action.method?.toUpperCase() !== 'GET'
     ? attempt : undefined;
   if (write) write.phase = 'preparing';
@@ -401,7 +401,7 @@ async function requestInternal<T = unknown>(
     ? await autoFillUpdateParams(module, action, mergedParams, { ...options, client }, version)
     : mergedParams;
 
-  const command = resolveActionRequest(module, actionName, finalParams);
+  const command = resolveActionRequest(module.name, action, finalParams);
   if (pageQuery) Object.assign(command.query ??= {}, pageQuery);
   if (command.action.beforeRequest) {
     if (write) write.phase = 'before-hook';

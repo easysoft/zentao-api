@@ -2,7 +2,7 @@ import { extendModuleAction, defineModules, defineModuleActions } from './define
 import { extractResult } from './resolve.js';
 import { snapshotToMarkdown } from '../utils/doc-helper/markdown.js';
 import { isRecord } from '../utils/index.js';
-import { request } from '../request/index.js';
+import type { request as moduleRequest } from '../request/index.js';
 import { classifyWriteReceipt, trackWrite, writeAttempts } from '../request/write-outcome.js';
 import { captureFileSession } from '../client/index.js';
 import { asTransportError, ZentaoError } from '../misc/errors.js';
@@ -112,7 +112,7 @@ const requestCoderJSON: ModuleActionRequestCallback = async info => {
  *
  * @internal
  */
-export function applyBuiltinOverrides(): void {
+export function applyBuiltinOverrides(request: typeof moduleRequest): void {
   defineModules({
     name: 'setting',
     display: '系统设置',

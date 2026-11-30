@@ -294,6 +294,20 @@ describe('ModuleAction.beforeRequest', () => {
     expect(transport).not.toHaveBeenCalled();
   });
 
+  test('dispatches the action selected before asynchronous version resolution', async () => {
+    const client = new ZentaoClient('http://zentao.test');
+    const transport = spyOn(client, 'request').mockResolvedValue({ products: [] });
+    setGlobalOptions({ client, version: '23.0' });
+
+    const inFlight = request('product/ls');
+    extendModuleAction('product', 'list', { path: '/future-products', minVersion: ['99.0'] });
+
+    await inFlight;
+    expect(transport.mock.calls.map(([path]) => path)).toEqual(['/products']);
+    await expect(request('product/ls')).rejects.toMatchObject({ code: 'E_UNSUPPORTED_ZENTAO_VERSION' });
+    expect(transport).toHaveBeenCalledTimes(1);
+  });
+
   test('runs after version checks and required parameter validation', async () => {
     const client = new ZentaoClient('http://zentao.test');
     const transport = spyOn(client, 'request').mockResolvedValue({ status: 'success' });

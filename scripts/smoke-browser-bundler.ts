@@ -1,11 +1,10 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const entryBaseName = 'zentao-api-browser-smoke-entry';
 
 function assert(condition: unknown, message: string): asserts condition {
   if (!condition) {
@@ -22,26 +21,45 @@ async function buildOrThrow(options: Parameters<typeof Bun.build>[0]): Promise<v
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'zentao-api-browser-smoke-'));
-const packageEntry = join(root, `${entryBaseName}.ts`);
+const entries = mkdtempSync(join(root, '.browser-smoke-'));
+
+// Keep fixture entries inside the package so imports resolve its published export map.
+async function bundleConsumer(name: string, source: string, minify = true): Promise<string> {
+  const entry = join(entries, `${name}.ts`);
+  writeFileSync(entry, source);
+  await buildOrThrow({ entrypoints: [entry], outdir: dir, target: 'browser', format: 'esm', minify });
+  return join(dir, `${name}.js`);
+}
 
 try {
-  writeFileSync(packageEntry, [
+  const esmPath = await bundleConsumer('esm', [
     "export { ZentaoClient, VERSION, BUILD, request, createLink, extractFileIdFromUrl, extractFileIdsFromHtml, parseLink } from 'zentao-api/browser';",
     "export type { ActionAssistant, ClientRequestOptions, ResponseData, LinkProfile, CreateLinkOptions, ParseLinkOptions, ZentaoLink } from 'zentao-api/browser';",
-  ].join('\n'));
-
-  await buildOrThrow({
-    entrypoints: [packageEntry],
-    outdir: join(dir, 'esm'),
-    target: 'browser',
-    format: 'esm',
-    minify: false,
-  });
-
-  const esmBundle = readFileSync(join(dir, 'esm', `${entryBaseName}.js`), 'utf8');
+  ].join('\n'), false);
+  const esmBundle = readFileSync(esmPath, 'utf8');
   assert(!/\bfrom\s+['"]node:/.test(esmBundle), 'Browser ESM bundle contains a static node: import.');
   assert(!/\brequire\(\s*['"]node:/.test(esmBundle), 'Browser ESM bundle contains a static node: require.');
   assert(esmBundle.includes('ZentaoClient'), 'Browser ESM bundle does not include SDK exports.');
+
+  const clientPath = await bundleConsumer('client-only', [
+    "import { ZentaoClient } from 'zentao-api';",
+    "export const connect = url => new ZentaoClient(url);",
+  ].join('\n'));
+  assert(!readFileSync(clientPath, 'utf8').includes('/settings/workhours'), 'Client-only bundle includes registry initialization.');
+
+  const requestPath = await bundleConsumer('request-only', [
+    "import { request } from 'zentao-api';",
+    "export const workHours = client => request('setting/workHours', {}, { client });",
+  ].join('\n'));
+  const { workHours } = await import(pathToFileURL(requestPath).href);
+  const settings = await workHours({
+    getZentaoConfig: async () => ({ version: '23.0' }),
+    request: async (path: string) => {
+      assert(path === '/settings/workhours', 'Bundled request did not resolve the work hours action.');
+      return Response.json({ dailyWorkHours: 8, effortUnit: 'hour' });
+    },
+  });
+  assert(settings.data?.dailyWorkHours === 8, 'Bundled request did not apply the built-in work hours override.');
 
   await buildOrThrow({
     entrypoints: ['src/browser-global.ts'],
@@ -143,7 +161,7 @@ try {
   const base64 = await api.request('file/read', { id: 1, stream: '1' }, { client });
   assert(base64.data === 'AP/DKA==', 'Browser file/read did not preserve Base64 text.');
 } finally {
-  rmSync(packageEntry, { force: true });
+  rmSync(entries, { recursive: true, force: true });
   rmSync(dir, { recursive: true, force: true });
 }
 
