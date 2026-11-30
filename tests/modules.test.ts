@@ -4,6 +4,7 @@ import {
   ZentaoClient,
   defineModuleActions,
   defineModules,
+  exportRegistry,
   extendModuleAction,
   getModule,
   getModuleAction,
@@ -249,6 +250,40 @@ describe('module registry', () => {
       { value: 'booked', label: '我预约的' },
       { value: 'participate', label: '我参加的（全部）' },
     ]);
+  });
+
+  test('a failed module batch leaves lookup, enumeration and later writes consistent', () => {
+    const names = getModuleNames();
+    const product = getModule('product')!;
+    expect(() => defineModules([
+      { name: 'Product', display: 'partial edit', actions: [] },
+      { name: 'pending', actions: [] },
+      { name: 'invalid', actions: [{ name: 'get', type: 'get', path: '/', minVersion: [] }] },
+    ])).toThrow(expect.objectContaining({ code: 'E_INVALID_ACTION_DEFINITION' }));
+
+    expect(getModule('product')).toBe(product);
+    expect(getModule('pending')).toBeUndefined();
+    expect(getModuleNames()).toEqual(names);
+    defineModules({ name: 'later', actions: [] });
+    const exported = exportRegistry({ raw: true, jsonSafe: false });
+    expect(exported.product).toBe(product);
+    expect(exported.pending).toBeUndefined();
+  });
+
+  test('repeated module keys in a batch merge in order and keep untouched actions', () => {
+    const original = getModuleAction('product', 'get');
+    const extra: ModuleAction = { name: 'extra', type: 'get', path: '/first', minVersion: ['22.0'] };
+    defineModules([
+      { name: 'First', actions: [extra] },
+      { name: 'Second', actions: [] },
+      { name: 'FIRST', actions: [{ ...extra, name: 'EXTRA', path: '/last' }] },
+      { name: 'Product', actions: [extra] },
+    ]);
+
+    expect(getModuleNames().slice(-2)).toEqual(['FIRST', 'Second']);
+    expect(getModule('first')?.actions.map(action => action.path)).toEqual(['/last']);
+    expect(getModuleAction('Product', 'get')).toBe(original);
+    expect(getModuleAction('product', 'extra')).not.toBe(extra);
   });
 
   test('defineModules merges same-name generated modules by default', () => {

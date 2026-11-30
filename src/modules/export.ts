@@ -5,7 +5,7 @@ import type {
   ModuleDefinition,
 } from '../types/index.js';
 import { getModuleActionParams } from './query.js';
-import { getModuleMapState } from './registry-store.js';
+import { storedModules } from './registry-store.js';
 
 function removeFunctions<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -63,7 +63,7 @@ export function exportRegistry(options: ExportRegistryOptions = {}): Record<stri
   const jsonSafe = options.jsonSafe ?? true;
   const registry = {} as Record<string, ModuleDefinition | ExportedModuleDefinition>;
 
-  getModuleMapState().forEach((module) => {
+  for (const module of storedModules()) {
     const definition: ModuleDefinition | ExportedModuleDefinition = raw
       ? module
       : {
@@ -81,7 +81,7 @@ export function exportRegistry(options: ExportRegistryOptions = {}): Record<stri
         };
 
     registry[module.name] = jsonSafe ? removeFunctions(definition) : definition;
-  });
+  }
 
   return registry;
 }

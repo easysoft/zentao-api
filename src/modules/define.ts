@@ -1,18 +1,16 @@
 import { ZentaoError } from '../misc/errors.js';
 import type { ModuleAction, ModuleDefinition } from '../types/index.js';
-import { asArray } from '../utils/index.js';
+import { asArray } from '../utils/array.js';
 import {
   deepClone,
   deepMerge,
   findActionIndex,
   freezeAction,
   freezeModule,
-  getModuleMapState,
-  getModulesState,
+  deepFreeze,
+  getStoredModule,
   mergeModule,
-  rebuildModuleMap,
-  resetState,
-  validateAction,
+  storeModule,
   validateModule,
 } from './registry-store.js';
 
@@ -43,20 +41,16 @@ export interface DefineModulesOptions {
  *   `E_INVALID_ACTION_DEFINITION` —— 动作字段非法或 `minVersion` 缺失、为空、格式错误、系列重复。
  */
 export function defineModules(input: ModuleDefinition | ModuleDefinition[], options: DefineModulesOptions = {}): void {
-  const modules = getModulesState();
+  const pending = new Map<string, ModuleDefinition>();
   for (const module of asArray(input)) {
     validateModule(module);
     const key = module.name.toLowerCase();
-    const index = modules.findIndex((item) => item.name.toLowerCase() === key);
-    if (index >= 0) {
-      modules[index] = options.replace
-        ? freezeModule(deepClone(module))
-        : mergeModule(modules[index], module);
-    } else {
-      modules.push(freezeModule(deepClone(module)));
-    }
+    const previous = pending.get(key) ?? getStoredModule(module.name);
+    pending.set(key, previous && !options.replace
+      ? mergeModule(previous, module)
+      : freezeModule(deepClone(module)));
   }
-  rebuildModuleMap();
+  for (const module of pending.values()) storeModule(module);
 }
 
 /**
@@ -74,30 +68,12 @@ export function defineModules(input: ModuleDefinition | ModuleDefinition[], opti
  *   `E_INDETERMINATE_ACTION_METHOD` / `E_INDETERMINATE_ACTION_RESULT_TYPE`（省略字段且无法按 `type` 推导）。
  */
 export function defineModuleActions(moduleName: string, input: ModuleAction | ModuleAction[]): void {
-  const key = moduleName.toLowerCase();
-  const module = getModuleMapState().get(key);
+  const module = getStoredModule(moduleName);
   if (!module) {
     throw new ZentaoError('E_INVALID_MODULE', { module: moduleName });
   }
 
-  const actions: ModuleAction[] = module.actions.slice();
-  for (const action of asArray(input)) {
-    validateAction(action);
-    const index = findActionIndex(actions, String(action.name));
-    const frozen = freezeAction(deepClone(action), module.name);
-    // 同名动作替换，未知动作追加；不做深度合并，避免 schema/数组字段出现隐式规则。
-    if (index >= 0) {
-      actions[index] = frozen;
-    } else {
-      actions.push(frozen);
-    }
-  }
-
-  const nextModule = freezeModule({ ...module, actions });
-  const modules = getModulesState();
-  const index = modules.findIndex((item) => item.name.toLowerCase() === key);
-  modules[index] = nextModule;
-  rebuildModuleMap();
+  storeModule(mergeModule(module, { name: module.name, actions: asArray(input) }));
 }
 
 /**
@@ -122,8 +98,7 @@ export function extendModuleAction(
   actionName: string,
   action: Partial<ModuleAction> | ((action: ModuleAction) => ModuleAction),
 ): void {
-  const key = moduleName.toLowerCase();
-  const module = getModuleMapState().get(key);
+  const module = getStoredModule(moduleName);
   if (!module) {
     throw new ZentaoError('E_INVALID_MODULE', { module: moduleName });
   }
@@ -138,24 +113,6 @@ export function extendModuleAction(
   // 函数：以当前动作的深克隆为入参，返回值作为完整动作定义直接取代原定义，不做合并。
   // 对象：作为补丁与原动作深度合并。
   const next = typeof action === 'function' ? action(deepClone(current)) : deepMerge(current, action);
-  validateAction(next);
   actions[actionIndex] = freezeAction(next, module.name);
-
-  const nextModule = freezeModule({ ...module, actions });
-  const modules = getModulesState();
-  const index = modules.findIndex((item) => item.name.toLowerCase() === key);
-  modules[index] = nextModule;
-  rebuildModuleMap();
-}
-
-/**
- * 将注册表重置为内置基线。
- *
- * 重置会触发 store 的「重置后钩子」，由 barrel（`./registry.ts`）在其中重新应用内置覆盖
- * （见 `./override.ts`），因此重置后内置扩展依旧生效。
- *
- * @internal
- */
-export function resetModuleDefinitions(): void {
-  resetState();
+  storeModule(deepFreeze({ ...module, actions }));
 }

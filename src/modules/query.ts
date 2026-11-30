@@ -1,7 +1,7 @@
 import type { ModuleAction, ModuleActionParam, ModuleActionParamRole, ModuleDefinition, ModuleQueryOptions } from '../types/index.js';
 import { parseZentaoVersion, supportsZentaoVersion } from '../misc/zentao-version.js';
 import { objectProps } from './object-props.js';
-import { getModuleMapState, getModulesState } from './registry-store.js';
+import { getStoredModule, storedModules } from './registry-store.js';
 
 /**
  * 获取模块定义。
@@ -15,10 +15,16 @@ import { getModuleMapState, getModulesState } from './registry-store.js';
  */
 export function getModule(moduleName: string, options: ModuleQueryOptions = {}): ModuleDefinition | undefined {
   const version = options.version === undefined ? undefined : parseZentaoVersion(options.version);
-  const module = getModuleMapState().get(moduleName.toLowerCase());
+  const module = getStoredModule(moduleName);
   if (!version || !module) return module;
   const actions = module.actions.filter(action => supportsZentaoVersion(version, action.minVersion));
   return actions.length ? Object.freeze({ ...module, actions: Object.freeze(actions) }) : undefined;
+}
+
+/** 从已取得的模块视图中选择动作，保留 ls 别名与大小写匹配规则。 */
+export function findModuleAction(module: ModuleDefinition, actionName: string): ModuleAction | undefined {
+  const normalized = (actionName === 'ls' ? 'list' : actionName).toLowerCase();
+  return module.actions.find(action => action.name.toLowerCase() === normalized);
 }
 
 /**
@@ -37,9 +43,7 @@ export function getModule(moduleName: string, options: ModuleQueryOptions = {}):
  */
 export function getModuleAction(moduleName: string, actionName: string, options?: ModuleQueryOptions): ModuleAction | undefined {
   const module = getModule(moduleName, options);
-  if (!module) return undefined;
-  const normalized = actionName === 'ls' ? 'list' : actionName;
-  return module.actions.find((action) => String(action.name).toLowerCase() === normalized.toLowerCase());
+  return module && findModuleAction(module, actionName);
 }
 
 /**
@@ -118,9 +122,13 @@ export function getModuleActionParams(moduleName: string, actionName: string, op
  */
 export function getModuleNames(options: ModuleQueryOptions = {}): string[] {
   const version = options.version === undefined ? undefined : parseZentaoVersion(options.version);
-  return getModulesState()
-    .filter(module => !version || module.actions.some(action => supportsZentaoVersion(version, action.minVersion)))
-    .map(module => module.name);
+  const names: string[] = [];
+  for (const module of storedModules()) {
+    if (!version || module.actions.some(action => supportsZentaoVersion(version, action.minVersion))) {
+      names.push(module.name);
+    }
+  }
+  return names;
 }
 
 /**

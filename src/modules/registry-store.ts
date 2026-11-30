@@ -30,16 +30,8 @@ const RESULT_TYPE_BY_TYPE: Partial<Record<ModuleActionType, ModuleActionResultTy
   action: 'text',
 };
 
-// 运行时注册表存放「深克隆 + 深冻结」后的模块定义：
-// - 深克隆：避免用户后续修改自己的输入对象时污染注册表；
-// - 深冻结：让 getModule / getModuleAction 可以零拷贝返回引用，
-//   外部尝试改写会在严格模式下抛 TypeError，开销也降到 O(1) 查询。
-//
-// 该模块是「定义」（define）与「查询」（query）两侧共享的底层存储：
-// - define 侧通过 mutate* 系列函数维护状态，并复用 freeze/clone/merge/validate 原语；
-// - query 侧只读访问 modules / moduleMap。
-let modules = freezeModules(cloneBuiltinModules());
-let moduleMap = buildModuleMap(modules);
+// Map 同时提供按大小写无关的名称查询和按注册顺序枚举。值为深冻结的模块快照。
+let modules = createBuiltinMap();
 
 export function deepClone<T>(value: T): T {
   if (Array.isArray(value)) {
@@ -75,10 +67,6 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   return result as T;
 }
 
-export function cloneBuiltinModules(): ModuleDefinition[] {
-  return deepClone(BUILTIN_MODULES) as unknown as ModuleDefinition[];
-}
-
 export function deepFreeze<T>(value: T): T {
   if (value === null || typeof value !== 'object') return value;
   if (Object.isFrozen(value)) return value;
@@ -95,7 +83,7 @@ export function deepFreeze<T>(value: T): T {
  *
  * @throws {ZentaoError} `E_INDETERMINATE_ACTION_METHOD` / `E_INDETERMINATE_ACTION_RESULT_TYPE`
  */
-export function normalizeAction(action: ModuleAction, moduleName: string): ModuleAction {
+function normalizeAction(action: ModuleAction, moduleName: string): ModuleAction {
   if (action.method === undefined) {
     const method = METHOD_BY_TYPE[action.type];
     if (method === undefined) {
@@ -126,21 +114,16 @@ export function freezeModule(module: ModuleDefinition): ModuleDefinition {
   return deepFreeze(module);
 }
 
-export function freezeModules(source: ModuleDefinition[]): ModuleDefinition[] {
-  source.forEach(freezeModule);
-  return source;
-}
-
 export function findActionIndex(source: readonly ModuleAction[], actionName: string): number {
   const key = actionName.toLowerCase();
   return source.findIndex((action) => String(action.name).toLowerCase() === key);
 }
 
-export function mergeActions(base: readonly ModuleAction[], extension: readonly ModuleAction[], moduleName: string): ModuleAction[] {
+function mergeActions(base: readonly ModuleAction[], extension: readonly ModuleAction[], moduleName: string): ModuleAction[] {
   const next: ModuleAction[] = base.slice();
   for (const action of extension) {
-    const index = findActionIndex(next, String(action.name));
     const frozen = freezeAction(deepClone(action), moduleName);
+    const index = findActionIndex(next, frozen.name);
     if (index >= 0) {
       next[index] = frozen;
     } else {
@@ -151,15 +134,20 @@ export function mergeActions(base: readonly ModuleAction[], extension: readonly 
 }
 
 export function mergeModule(base: ModuleDefinition, extension: ModuleDefinition): ModuleDefinition {
-  return freezeModule({
+  const { actions, ...metadata } = extension;
+  return deepFreeze({
     ...base,
-    ...deepClone(extension),
-    actions: mergeActions(base.actions, extension.actions, extension.name),
+    ...deepClone(metadata),
+    actions: mergeActions(base.actions, actions, extension.name),
   });
 }
 
-export function buildModuleMap(source: readonly ModuleDefinition[]): Map<string, ModuleDefinition> {
-  return new Map(source.map((module) => [module.name.toLowerCase(), module]));
+function createBuiltinMap(): Map<string, ModuleDefinition> {
+  const map = new Map<string, ModuleDefinition>();
+  for (const module of BUILTIN_MODULES as readonly ModuleDefinition[]) {
+    map.set(module.name.toLowerCase(), freezeModule(deepClone(module)));
+  }
+  return map;
 }
 
 export function validateModule(module: ModuleDefinition): void {
@@ -168,7 +156,7 @@ export function validateModule(module: ModuleDefinition): void {
   }
 }
 
-export function validateAction(action: ModuleAction): void {
+function validateAction(action: ModuleAction): void {
   if (!action || typeof action.name !== 'string' || typeof action.path !== 'string') {
     throw new ZentaoError('E_INVALID_ACTION_DEFINITION');
   }
@@ -191,33 +179,18 @@ export function validateAction(action: ModuleAction): void {
   }
 }
 
-/** 当前运行时注册表中的模块数组（define 侧原地修改，query 侧只读）。 */
-export function getModulesState(): ModuleDefinition[] {
-  return modules;
+export function getStoredModule(name: string): ModuleDefinition | undefined {
+  return modules.get(name.toLowerCase());
 }
 
-/** 当前模块名（小写）到模块定义的查找表（O(1) 查询）。 */
-export function getModuleMapState(): Map<string, ModuleDefinition> {
-  return moduleMap;
+export function storedModules(): IterableIterator<ModuleDefinition> {
+  return modules.values();
 }
 
-/** 依据当前 modules 重建 moduleMap。所有写入完成后调用以保持二者一致。 */
-export function rebuildModuleMap(): void {
-  moduleMap = buildModuleMap(modules);
+export function storeModule(module: ModuleDefinition): void {
+  modules.set(module.name.toLowerCase(), module);
 }
 
-// 重置后钩子：在 resetState 把状态还原为内置基线之后触发，
-// 用于让上层（barrel）重新应用内置覆盖（override），而无需 store / define 直接依赖 override。
-let postResetHook: (() => void) | undefined;
-
-/** 注册「重置后钩子」，在每次 {@link resetState} 还原内置基线后调用。 */
-export function setPostResetHook(hook: (() => void) | undefined): void {
-  postResetHook = hook;
-}
-
-/** 将注册表重置为内置模块（深克隆 + 深冻结），重建查找表，并触发重置后钩子。 */
 export function resetState(): void {
-  modules = freezeModules(cloneBuiltinModules());
-  rebuildModuleMap();
-  postResetHook?.();
+  modules = createBuiltinMap();
 }
