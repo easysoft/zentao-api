@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -21,17 +21,19 @@ async function buildOrThrow(options: Parameters<typeof Bun.build>[0]): Promise<v
 }
 
 const dir = mkdtempSync(join(tmpdir(), 'zentao-api-browser-smoke-'));
-const entries = mkdtempSync(join(root, '.browser-smoke-'));
 
-// Keep fixture entries inside the package so imports resolve its published export map.
 async function bundleConsumer(name: string, source: string, minify = true): Promise<string> {
-  const entry = join(entries, `${name}.ts`);
+  const entry = join(dir, 'consumer.ts');
+  const outdir = join(dir, name);
   writeFileSync(entry, source);
-  await buildOrThrow({ entrypoints: [entry], outdir: dir, target: 'browser', format: 'esm', minify });
-  return join(dir, `${name}.js`);
+  await buildOrThrow({ entrypoints: [entry], outdir, target: 'browser', format: 'esm', minify });
+  return join(outdir, 'consumer.js');
 }
 
 try {
+  // Resolve the published exports from a consumer outside the SDK's sideEffects scope.
+  mkdirSync(join(dir, 'node_modules'));
+  symlinkSync(root, join(dir, 'node_modules', 'zentao-api'), 'junction');
   const esmPath = await bundleConsumer('esm', [
     "export { ZentaoClient, VERSION, BUILD, request, createLink, extractFileIdFromUrl, extractFileIdsFromHtml, parseLink } from 'zentao-api/browser';",
     "export type { ActionAssistant, ClientRequestOptions, ResponseData, LinkProfile, CreateLinkOptions, ParseLinkOptions, ZentaoLink } from 'zentao-api/browser';",
@@ -61,23 +63,11 @@ try {
   });
   assert(settings.data?.dailyWorkHours === 8, 'Bundled request did not apply the built-in work hours override.');
 
-  await buildOrThrow({
-    entrypoints: ['src/browser-global.ts'],
-    outdir: join(dir, 'global'),
-    target: 'browser',
-    format: 'iife',
-    globalName: 'ZentaoAPI',
-    define: {
-      __ZENTAO_API_BUILD__: JSON.stringify('2026-01-01T00:00:00.000Z'),
-      __ZENTAO_API_VERSION__: JSON.stringify('0.0.0-smoke'),
-    },
-  } as Parameters<typeof Bun.build>[0]);
-
   let receivedBody: unknown;
   let receivedToken: string | undefined;
   let receivedAssistant: string | null = null;
   let requestCount = 0;
-  const code = readFileSync(join(dir, 'global', 'browser-global.js'), 'utf8');
+  const code = readFileSync(new URL(import.meta.resolve('zentao-api/browser/global')), 'utf8');
   const context = vm.createContext({
     window: {},
     self: {},
@@ -116,7 +106,10 @@ try {
 
   vm.runInContext(code, context);
   const api = (context as { ZentaoAPI?: typeof import('../src/index') }).ZentaoAPI;
-  assert(api?.VERSION === '0.0.0-smoke', 'Browser global VERSION was not injected.');
+  const esm = await import(pathToFileURL(esmPath).href);
+  assert(api && api === context.window.ZentaoAPI, 'Browser global SDK is missing from window.');
+  assert(api.VERSION === esm.VERSION && api.BUILD === esm.BUILD,
+    'Browser global build metadata differs from the browser ESM package.');
 
   const linkProfile = {
     server: 'https://zentao.example.com/zentao',
@@ -161,7 +154,6 @@ try {
   const base64 = await api.request('file/read', { id: 1, stream: '1' }, { client });
   assert(base64.data === 'AP/DKA==', 'Browser file/read did not preserve Base64 text.');
 } finally {
-  rmSync(entries, { recursive: true, force: true });
   rmSync(dir, { recursive: true, force: true });
 }
 
