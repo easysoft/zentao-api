@@ -1,4 +1,5 @@
-import { asTransportError, isZentaoConfigFetchError, ZentaoError } from '../misc/errors.js';
+import { RequestLifetime } from './request-lifetime.js';
+import { isZentaoConfigFetchError, ZentaoError } from '../misc/errors.js';
 import { parseZentaoVersion } from '../misc/zentao-version.js';
 import { assertInsecureSupported, fetchWithInsecureTls } from '../misc/environment.js';
 import { getGlobalOptions, setGlobalOptions } from '../misc/global-options.js';
@@ -131,191 +132,8 @@ function serializeBody(body: unknown, bodyType: ClientRequestOptions['bodyType']
   return JSON.stringify(body);
 }
 
-function createRequestSignal(timeout: number, externalSignal?: AbortSignal): {
-  signal: AbortSignal;
-  cleanup: () => void;
-  didTimeout: () => boolean;
-} {
-  const controller = new AbortController();
-  let timedOut = false;
-  let cleaned = false;
-  let timer: ReturnType<typeof setTimeout>;
-  const cleanup = () => {
-    if (cleaned) return;
-    cleaned = true;
-    clearTimeout(timer);
-    externalSignal?.removeEventListener('abort', abortFromExternal);
-  };
-  const abortFromExternal = () => {
-    controller.abort(externalSignal?.reason);
-    cleanup();
-  };
-  timer = setTimeout(() => {
-    timedOut = true;
-    controller.abort();
-    cleanup();
-  }, timeout);
-  timer.unref?.();
-
-  if (externalSignal?.aborted) {
-    abortFromExternal();
-  } else {
-    externalSignal?.addEventListener('abort', abortFromExternal, { once: true });
-  }
-
-  return {
-    signal: controller.signal,
-    cleanup,
-    didTimeout: () => timedOut,
-  };
-}
-
-interface ResponseCleanupState {
-  readonly branches: Set<symbol>;
-  readonly cleanup: () => void;
-  complete: boolean;
-}
-
-function keepResponseSignalUntilBodyEnds(
-  response: Response,
-  cleanup: () => void,
-  state: ResponseCleanupState = { branches: new Set(), cleanup, complete: false },
-): Response {
-  const branch = Symbol();
-  state.branches.add(branch);
-  let branchFinished = false;
-  const finishBranch = (bodyComplete: boolean) => {
-    if (branchFinished) return;
-    branchFinished = true;
-    state.branches.delete(branch);
-    if (!state.complete && (bodyComplete || state.branches.size === 0)) {
-      state.complete = true;
-      state.cleanup();
-    }
-  };
-
-  let prototype: object | null = response;
-  let nativeBodyGetter: (() => ReadableStream<Uint8Array> | null) | undefined;
-  while (prototype && !nativeBodyGetter) {
-    const descriptor = Object.getOwnPropertyDescriptor(prototype, 'body');
-    if (descriptor?.get) {
-      nativeBodyGetter = descriptor.get.bind(response) as () => ReadableStream<Uint8Array> | null;
-    }
-    prototype = Object.getPrototypeOf(prototype);
-  }
-  if (!nativeBodyGetter) {
-    finishBranch(true);
-    return response;
-  }
-  if (!nativeBodyGetter()) {
-    finishBranch(true);
-    return response;
-  }
-
-  let wrappedBody: ReadableStream<Uint8Array> | null | undefined;
-  Object.defineProperty(response, 'body', {
-    configurable: true,
-    get() {
-      const nativeBody = nativeBodyGetter();
-      if (!nativeBody) {
-        wrappedBody = null;
-        finishBranch(true);
-        return null;
-      }
-      if (wrappedBody === undefined) {
-        let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
-        const getReader = () => reader ??= nativeBodyGetter!()!.getReader();
-        wrappedBody = new ReadableStream<Uint8Array>({
-          type: 'bytes',
-          async pull(controller) {
-            let activeReader: ReadableStreamDefaultReader<Uint8Array>;
-            try {
-              activeReader = getReader();
-            } catch (error) {
-              controller.error(error);
-              return;
-            }
-            try {
-              const chunk = await activeReader.read();
-              if (chunk.done) {
-                finishBranch(true);
-                const byobRequest = 'byobRequest' in controller ? controller.byobRequest : null;
-                controller.close();
-                byobRequest?.respond(0);
-              } else {
-                const value = new Uint8Array(chunk.value.byteLength);
-                value.set(chunk.value);
-                controller.enqueue(value);
-              }
-            } catch (error) {
-              finishBranch(true);
-              controller.error(error);
-            }
-          },
-          async cancel(reason) {
-            const activeReader = getReader();
-            try {
-              await activeReader.cancel(reason);
-            } finally {
-              finishBranch(false);
-            }
-          },
-        }, { highWaterMark: 0 });
-      }
-      return wrappedBody;
-    },
-  });
-
-  for (const name of ['arrayBuffer', 'blob', 'formData', 'json', 'text', 'bytes']) {
-    const original = Reflect.get(response, name) as unknown;
-    if (typeof original !== 'function') continue;
-    Object.defineProperty(response, name, {
-      configurable: true,
-      value: (...args: unknown[]) => {
-        if (wrappedBody?.locked) {
-          return Promise.reject(new TypeError('Response body is locked.'));
-        }
-        const nativeBody = nativeBodyGetter();
-        const canConsume = !response.bodyUsed && !nativeBody?.locked;
-        const wrapperReader = canConsume ? response.body?.getReader() : undefined;
-        let result: Promise<unknown>;
-        try {
-          result = Reflect.apply(original, response, args) as Promise<unknown>;
-        } catch (error) {
-          wrapperReader?.releaseLock();
-          throw error;
-        }
-        if (!canConsume) return result;
-        return result.then(
-          (value) => {
-            wrapperReader?.releaseLock();
-            finishBranch(true);
-            return value;
-          },
-          (error) => {
-            wrapperReader?.releaseLock();
-            if (response.bodyUsed) finishBranch(true);
-            throw error;
-          },
-        );
-      },
-    });
-  }
-
-  const clone = response.clone.bind(response);
-  Object.defineProperty(response, 'clone', {
-    configurable: true,
-    value: () => {
-      if (wrappedBody?.locked) throw new TypeError('Response body is locked.');
-      return keepResponseSignalUntilBodyEnds(clone(), cleanup, state);
-    },
-  });
-  return response;
-}
-
 /** 按指定策略解析响应；默认优先 JSON，失败后保留原始文本。 */
-async function parseResponse(response: Response, responseType: ClientResponseType = 'auto'): Promise<unknown> {
-  if (responseType === 'response') return response;
+async function parseResponse(response: Response, responseType: Exclude<ClientResponseType, 'response'> = 'auto'): Promise<unknown> {
   if (responseType === 'arrayBuffer') return response.arrayBuffer();
   if (responseType === 'blob') return response.blob();
   if (responseType === 'text') return response.text();
@@ -474,12 +292,11 @@ export class ZentaoClient {
     }
 
     // 先完成同步序列化，再启动计时器，避免序列化失败遗留活动 timer。
-    const { signal, cleanup, didTimeout } = createRequestSignal(timeout, options.signal);
-    init.signal = signal;
+    const lifetime = new RequestLifetime(timeout, options.signal);
+    init.signal = lifetime.signal;
 
-    let keepResponseSignal = false;
     try {
-      if (write && !signal.aborted) write.phase = 'dispatching';
+      if (write && !lifetime.signal.aborted) write.phase = 'dispatching';
       const response = await fetchWithInsecureTls(insecure, url, init);
       if (!response.ok) {
         if (write && isWriteRejectionStatus(response.status)) write.outcome = 'rejected';
@@ -494,15 +311,14 @@ export class ZentaoClient {
         });
       }
       if (options.responseType === 'response') {
-        keepResponseSignal = true;
-        if (write) write.responseBodyError = cause => asTransportError(cause, signal, didTimeout);
-        return keepResponseSignalUntilBodyEnds(response, cleanup);
+        if (write) write.responseBodyError = cause => lifetime.asError(cause);
+        return lifetime.transferTo(response);
       }
       return await parseResponse(response, options.responseType);
     } catch (error) {
-      throw asTransportError(error, signal, didTimeout);
+      throw lifetime.asError(error);
     } finally {
-      if (!keepResponseSignal) cleanup();
+      lifetime.finish();
     }
   }
 

@@ -57,8 +57,8 @@ export function isZentaoConfigFetchError(error: unknown): boolean {
 }
 
 /** @internal Normalize transport failures, including failures while consuming a response body. */
-export function asTransportError(error: unknown, signal?: AbortSignal, didTimeout?: () => boolean): ZentaoError {
-  if (signal?.aborted) return new ZentaoError(didTimeout?.() ? 'E_TIMEOUT' : 'E_ABORTED', undefined, error);
+export function asTransportError(error: unknown, signal?: AbortSignal, timedOut = false): ZentaoError {
+  if (signal?.aborted) return new ZentaoError(timedOut ? 'E_TIMEOUT' : 'E_ABORTED', undefined, error);
   if (error instanceof ZentaoError) return error;
   if (error instanceof DOMException && error.name === 'AbortError') return new ZentaoError('E_ABORTED', undefined, error);
   return new ZentaoError('E_NETWORK_ERROR', { message: (error as Error | null)?.message ?? String(error) }, error);

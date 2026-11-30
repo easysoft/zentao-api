@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { ZentaoClient, ZentaoError, setGlobalOptions } from '../src/index';
@@ -249,6 +249,23 @@ describe('ZentaoClient edge cases', () => {
       await expect(Promise.all([response.text(), clone.text()]))
         .resolves.toEqual(['complete', 'complete']);
       expect(removeCalls).toBe(1);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  test('releases external cancellation after both raw response branches cancel', async () => {
+    const server = createMockServer(() => new Response('body'));
+    try {
+      const signal = new AbortController().signal;
+      const remove = spyOn(signal, 'removeEventListener');
+      const client = new ZentaoClient(server.url.toString());
+      const response = await client.request('/stream', { responseType: 'response', signal });
+      const clone = response.clone();
+      const first = response.body!.cancel();
+      expect(remove).not.toHaveBeenCalled();
+      await Promise.all([first, clone.body!.cancel()]);
+      expect(remove).toHaveBeenCalledTimes(1);
     } finally {
       server.stop(true);
     }
