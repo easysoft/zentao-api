@@ -15,7 +15,7 @@ bun run test:coverage     # Tests with coverage
 bun run typecheck         # Type-check src
 bun run typecheck:tests   # Type-check tests
 bun run build             # Clean → tsc → browser bundle
-bun run check             # Full CI: test + typecheck + registry + build + smoke
+bun run check             # Full CI: test + typecheck + registry + build + architecture + smoke
 bun run registry:check    # Verify generated registry is current
 bun run docs:generate     # Regenerate docs/reference (typedoc) + docs/zentao-api
 bun run docs:dev          # Generate + serve VitePress site locally
@@ -26,28 +26,15 @@ Single file: `bun test tests/client.test.ts`
 
 ## Architecture
 
-- **ZentaoClient** (`src/client/`) — HTTP client; token injection, TLS, timeout, URL construction (`/api.php/v2`), `get/post/put/delete/login`, static `init()` singleton.
-- **request()** (`src/request/`) — High-level module requests using `"module"`, `"module/action"` (e.g. `"bug/list"`), or `"module/<objectID>"` shortcuts; resolves via registry, assembles path/query/body, normalizes into `ResponseData` with pagination.
-- **Module Registry** (`src/modules/`) — All ZenTao modules/actions with path templates, params, body schemas. Split by responsibility behind the `registry.ts` barrel:
-  - `generated.ts` — **auto-generated** from `data/zentao-openapi.json`, do not edit manually.
-  - `registry-store.ts` — shared runtime state plus clone/freeze/merge/validate primitives (internal).
-  - `define.ts` — write APIs: `defineModules`, `defineModuleActions`, `extendModuleAction`, `resetModuleDefinitions`.
-  - `query.ts` — read APIs: `getModule`, `getModuleAction`, `getModuleNames`, `isModuleName`.
-  - `override.ts` — **builtin overrides** (`applyBuiltinOverrides`): hand-maintained patches over `generated.ts` that ship with the SDK. Applied once on load and re-applied after `resetModuleDefinitions` via the store's post-reset hook. Add a fix here only when the OpenAPI generation flow can't express it; otherwise prefer updating the spec.
-- **Module Resolution** (`src/modules/resolve.ts`) — Path template substitution, scope inference (product > project > execution), query/body assembly.
-- **Profiles** (`src/profiles/`) — Persistent profiles at `~/.config/zentao/zentao.json` (Node) / `localStorage` (browser). Keyed by `account@server`.
-- **Errors** (`src/misc/errors.ts`) — `ZentaoError` with stable codes and placeholder messages.
-- **Global Options** (`src/misc/global-options.ts`) — Process-level defaults (client, recPerPage, limit, timeout).
-- **Environment** (`src/misc/environment.ts`) — Runtime detection, insecure TLS toggle (Node only).
-- **Types** (`src/types/`) — All public TS interfaces.
+Use [the SDK architecture map](specs/architecture.md) to find each rule, its owner and its contract tests. [The governance record](specs/architecture-progress.md) tracks decisions and open compatibility questions. After building, `bun run architecture:check --dot` prints the module-level ESM dependency graph.
 
 ## Code Generation
 
-`src/modules/generated.ts` is produced by `scripts/update-registry.ts` from `data/zentao-openapi.json`. After updating the OpenAPI spec run `bun run scripts/update-registry.ts`. CI `check` verifies it's current.
+`src/modules/generated.ts` is produced by `scripts/update-registry.ts` from `data/zentao-openapi.json` and `scripts/zentao-api-map.json`. After updating the OpenAPI spec run `bun run scripts/update-registry.ts`. CI `check` verifies it's current.
 
 ## Browser Build
 
-`scripts/build-browser.ts` → UMD bundle exposing `window.ZentaoAPI`. Entry: `src/browser.ts` → `src/misc/browser-global.ts`.
+`src/browser.ts` is the ESM entry. `scripts/build-browser.ts` builds the IIFE from the compiled `src/browser-global.ts` entry and exposes `globalThis.ZentaoAPI` and `window.ZentaoAPI`.
 
 ## Documentation Site
 
