@@ -14,11 +14,7 @@ for (const entry of new Bun.Glob('**/*.js').scanSync({ cwd: 'dist' })) {
   for (const { path } of imports) {
     if (path.startsWith('node:') || isBuiltin(path)) throw new Error(`Browser-reachable Node import: ${file} -> ${path}`);
     if (!path.startsWith('.')) continue;
-    const dependency = posix.join(posix.dirname(file), path);
-    if (file.startsWith('client/') && /^(request|modules)\//.test(dependency)) {
-      throw new Error(`HTTP client imports a higher layer: ${file} -> ${dependency}`);
-    }
-    dependencies.push(dependency);
+    dependencies.push(posix.join(posix.dirname(file), path));
   }
   graph.set(file, dependencies);
 }
@@ -34,7 +30,10 @@ if (process.argv.includes('--dot')) {
 
 const visited = new Set<string>();
 const active = new Set<string>();
-function visit(file: string): void {
+function visit(file: string, fromClient = false): void {
+  if (fromClient && /^(request|modules)\//.test(file)) {
+    throw new Error(`HTTP client imports a higher layer: ${[...active, file].join(' -> ')}`);
+  }
   if (active.has(file)) {
     throw new Error(`Runtime import cycle: ${[...active, file].join(' -> ')}`);
   }
@@ -43,9 +42,13 @@ function visit(file: string): void {
   const imports = graph.get(file);
   if (!imports) throw new Error(`Unknown local dependency: ${[...active, file].join(' -> ')}`);
   active.add(file);
-  for (const dependency of imports) visit(dependency);
+  for (const dependency of imports) visit(dependency, fromClient);
   active.delete(file);
   visited.add(file);
 }
 
+// Check the client closure first so a previously visited helper cannot hide an indirect import.
+for (const file of graph.keys()) {
+  if (file.startsWith('client/')) visit(file, true);
+}
 for (const file of graph.keys()) visit(file);

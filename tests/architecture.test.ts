@@ -10,12 +10,15 @@ test('checks application ESM edges, including bare Node builtins and re-exports'
   try {
     mkdirSync(join(dist, 'client'), { recursive: true });
     mkdirSync(join(dist, 'request'));
+    mkdirSync(join(dist, 'misc'));
+    writeFileSync(join(dist, 'misc/helper.js'), "export * from '../request/example.js';");
     writeFileSync(join(dist, 'index.js'), "export * from './client/client.js';");
     writeFileSync(join(dist, 'request/example.js'), 'export const value = 1;');
     for (const [source, diagnostic] of [
       ['export const value = 1;', ''],
       ["export * from '../index.js';", 'Runtime import cycle'],
       ["export * from '../request/example.js';", 'HTTP client imports a higher layer'],
+      ["export * from '../misc/helper.js';", 'client/client.js -> misc/helper.js -> request/example.js'],
       ["export * from 'fs/promises';", 'Browser-reachable Node import'],
       ["import('node:fs');", 'Browser-reachable Node import'],
       ["export * from './absent.js';", 'Unknown local dependency'],
