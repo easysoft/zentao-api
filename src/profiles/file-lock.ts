@@ -1,9 +1,5 @@
+import { importNodeModule } from '../misc/environment.js';
 import { ZentaoError } from '../misc/errors.js';
-
-// 间接导入，避免浏览器打包器解析 Node 内置模块。
-function importNodeModule<T>(specifier: string): Promise<T> {
-  return import(specifier) as Promise<T>;
-}
 
 /**
  * 在同一主机的本地文件系统上保护 profile 的 read-modify-write。

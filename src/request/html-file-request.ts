@@ -1,6 +1,6 @@
 import { captureFileSession, type ZentaoClient } from '../client/index.js';
 import { ZentaoError } from '../misc/errors.js';
-import { isNodeRuntime } from '../misc/environment.js';
+import { importNodeModule, isNodeRuntime } from '../misc/environment.js';
 import { assertSupportedVersion } from '../misc/zentao-version.js';
 import { resolveResultObjectType } from '../modules/result-object-type.js';
 import type { FileHandlingOptions, FileUploadSource, FileWarning, LinkProfile, ModuleActionRequest, ResolvedFile, WriteOutcome } from '../types/index.js';
@@ -44,12 +44,8 @@ function plainRecord(value: unknown): value is Record<string, unknown> {
   return isRecord(value) && [null, Object.prototype].includes(Object.getPrototypeOf(value));
 }
 
-async function importNode<T>(specifier: string): Promise<T> {
-  return import(specifier) as Promise<T>;
-}
-
 async function newFileUid(): Promise<string> {
-  if (!globalThis.crypto && isNodeRuntime()) return (await importNode<typeof import('node:crypto')>('node:crypto')).randomUUID();
+  if (!globalThis.crypto && isNodeRuntime()) return (await importNodeModule<typeof import('node:crypto')>('node:crypto')).randomUUID();
   const bytes = globalThis.crypto.getRandomValues(new Uint8Array(16));
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
 }
@@ -73,11 +69,11 @@ export function setFileUid(command: ModuleActionRequest, value: unknown, version
 
 async function localPath(path: string): Promise<string> {
   if (!isNodeRuntime()) return path;
-  const nodePath = await importNode<typeof import('node:path')>('node:path');
+  const nodePath = await importNodeModule<typeof import('node:path')>('node:path');
   if (/^file:\/\//i.test(path)) {
     const tail = path.slice(7);
     if (tail.startsWith('/') || /^localhost(?:\/|$)/i.test(tail)) {
-      const nodeURL = await importNode<typeof import('node:url')>('node:url');
+      const nodeURL = await importNodeModule<typeof import('node:url')>('node:url');
       return nodeURL.fileURLToPath(path);
     }
     // Accept the documented file://path/to/file shorthand relative to cwd.

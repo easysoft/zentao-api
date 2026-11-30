@@ -1,5 +1,5 @@
 import { ZentaoError } from '../misc/errors.js';
-import { isNodeRuntime } from '../misc/environment.js';
+import { importNodeModule, isNodeRuntime } from '../misc/environment.js';
 import { isRecord, normalizeSiteUrl } from '../utils/index.js';
 import { withProfileFileLock } from './file-lock.js';
 import type { ServerConfig, ZentaoProfile, ZentaoProfileRecord, ZentaoProfilesStore } from '../types/index.js';
@@ -20,12 +20,6 @@ function cloneJson<T>(value: T): T {
 
 function nowString(): string {
   return new Date().toISOString();
-}
-
-// 通过函数参数间接化 `import(specifier)`，避免打包器把 Node 内置模块拉进
-// 浏览器 bundle；同时不依赖 `new Function`/`eval`，对严格 CSP 友好。
-function importNodeModule<T>(specifier: string): Promise<T> {
-  return import(specifier) as Promise<T>;
 }
 
 // 所有 read-modify-write 都先进入实例队列，再取得文件锁或浏览器 Web Lock。

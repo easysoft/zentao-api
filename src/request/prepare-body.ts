@@ -1,5 +1,5 @@
 import { ZentaoError } from '../misc/errors.js';
-import { isNodeRuntime } from '../misc/environment.js';
+import { importNodeModule, isNodeRuntime } from '../misc/environment.js';
 import type {
   ClientRequestBodyType,
   FileUploadDataInput,
@@ -54,11 +54,6 @@ export function getImageContentType(extension: string): string | undefined {
   if (extension === 'tif' || extension === 'tiff') return 'image/tiff';
   const mime = MIME_TYPES[`.${extension}`];
   return mime?.startsWith('image/') ? mime : undefined;
-}
-
-// 与 environment.ts 相同：通过变量形式的动态 import 避免浏览器 bundle 静态拉入 node:*。
-function importNodeModule<T>(specifier: string): Promise<T> {
-  return import(specifier) as Promise<T>;
 }
 
 function isBlob(value: unknown): value is Blob {

@@ -8,7 +8,7 @@ export function isNodeRuntime(): boolean {
 // 通过函数参数间接化 `import(specifier)`，让打包器无法在静态分析阶段把
 // `node:*` 拉进浏览器 bundle；同时不依赖 `new Function`/`eval`，
 // 在严格 CSP 下也能正常加载。
-function importNodeModule<T>(specifier: string): Promise<T> {
+export function importNodeModule<T>(specifier: `node:${string}`): Promise<T> {
   return import(specifier) as Promise<T>;
 }
 
