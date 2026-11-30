@@ -87,7 +87,7 @@ function profileKeyFromParts(account: string, server: string): string {
   return `${normalizedAccount}@${normalizedServer}`;
 }
 
-function normalizeProfile(profile: ZentaoProfile): ZentaoProfile {
+function normalizeProfile(profile: ZentaoProfile, copyJsonValues = true): ZentaoProfile {
   if (!isRecord(profile) || typeof profile.server !== 'string' || typeof profile.account !== 'string' || typeof profile.token !== 'string') {
     throw new ZentaoError('E_INVALID_PROFILE');
   }
@@ -96,7 +96,7 @@ function normalizeProfile(profile: ZentaoProfile): ZentaoProfile {
   const account = profile.account.trim();
   if (!token || !account) throw new ZentaoError('E_INVALID_PROFILE');
 
-  const copy = cloneJson(profile) as ZentaoProfile & { key?: string };
+  const copy = copyJsonValues ? cloneJson(profile) : { ...profile };
   delete copy.key;
   return {
     ...copy,
@@ -106,7 +106,7 @@ function normalizeProfile(profile: ZentaoProfile): ZentaoProfile {
   };
 }
 
-function normalizeStore(raw: unknown): ZentaoProfilesStore {
+function normalizeStore(raw: unknown, copyJsonValues: boolean): ZentaoProfilesStore {
   if (!isRecord(raw) || !Array.isArray(raw.profiles)
     || (raw.currentProfile !== undefined && typeof raw.currentProfile !== 'string')) {
     throw new ZentaoError('E_PROFILE_STORAGE_INVALID');
@@ -114,7 +114,7 @@ function normalizeStore(raw: unknown): ZentaoProfilesStore {
 
   const profiles = raw.profiles.flatMap((profile) => {
     try {
-      return [normalizeProfile(profile as ZentaoProfile)];
+      return [normalizeProfile(profile as ZentaoProfile, copyJsonValues)];
     } catch {
       return [];
     }
@@ -126,7 +126,7 @@ function normalizeStore(raw: unknown): ZentaoProfilesStore {
 
 function parseStore(text: string): ZentaoProfilesStore {
   try {
-    return normalizeStore(JSON.parse(text));
+    return normalizeStore(JSON.parse(text), true);
   } catch (error) {
     throw new ZentaoError('E_PROFILE_STORAGE_INVALID', undefined, error);
   }
@@ -154,7 +154,8 @@ function readStore(): Promise<ZentaoProfilesStore> {
 
 function writeStore(store: ZentaoProfilesStore): Promise<void> {
   return withStorageErrors(async () => {
-    const normalizedStore = normalizeStore(store);
+    // Every entry already belongs to this operation and has JSON-compatible values.
+    const normalizedStore = normalizeStore(store, false);
     const text = `${JSON.stringify(normalizedStore, null, 2)}\n`;
 
     if (isNodeRuntime()) {
@@ -182,9 +183,9 @@ function writeStore(store: ZentaoProfilesStore): Promise<void> {
 }
 
 function toRecord(profile: ZentaoProfile): ZentaoProfileRecord {
-  const normalized = normalizeProfile(profile);
+  const normalized = normalizeProfile(profile, false);
   return {
-    ...cloneJson(normalized),
+    ...normalized,
     key: getProfileKey(normalized),
   };
 }

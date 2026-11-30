@@ -144,6 +144,39 @@ describe('persistent profiles', () => {
     expect(statSync(join(tempHome, '.config/zentao/zentao.json')).mode & 0o777).toBe(0o600);
   });
 
+  test('returns independent JSON data and rejects an unserializable replacement before writing', async () => {
+    const input = {
+      server: 'https://profile.example', account: 'admin', token: 'original',
+      config: { pagers: { bug: 10 } },
+      extra: { date: new Date('2020-01-01T00:00:00Z'), omitted: undefined },
+    };
+    const record = await addProfile(input);
+    input.config.pagers.bug = 20;
+    expect(record.config?.pagers?.bug).toBe(10);
+    expect(record.extra).toEqual({ date: '2020-01-01T00:00:00.000Z' });
+    record.config!.pagers!.bug = 30;
+    expect((await getProfile())?.config?.pagers?.bug).toBe(10);
+
+    const file = join(tempHome, '.config/zentao/zentao.json');
+    const original = readFileSync(file, 'utf8');
+    const cyclic: Record<string, unknown> = {};
+    cyclic.self = cyclic;
+    await expect(addProfile({ ...input, token: 'replacement', extra: cyclic }))
+      .rejects.toMatchObject({ code: 'E_PROFILE_STORAGE_UNAVAILABLE' });
+    expect(readFileSync(file, 'utf8')).toBe(original);
+  });
+
+  test('preserves the JSON conversion and site keys of legacy storage', async () => {
+    const dir = join(tempHome, '.config/zentao');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'zentao.json'), '{"profiles":[{"server":"https://profile.example/api.php/v2/./","account":" admin ","token":" token ","extra":[1e309,-0],"key":"stale"}]}');
+    const [record] = await getAllProfiles();
+    expect(record).toEqual({
+      server: 'https://profile.example', account: 'admin', token: 'token',
+      key: 'admin@https://profile.example', extra: [null, 0],
+    });
+  });
+
   test('concurrent SDK processes preserve profiles in the shared store', async () => {
     const script = join(tempHome, 'profile-worker.ts');
     writeFileSync(script, `
