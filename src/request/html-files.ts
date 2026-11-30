@@ -1,6 +1,6 @@
 import type { ModuleAction } from '../types/module.js';
 import { findHtmlImages } from '../utils/html.js';
-import { isRecord } from '../utils/object.js';
+import { getHtmlFields } from '../modules/html-fields.js';
 
 type SourceRange = { startOffset: number; endOffset: number };
 
@@ -65,16 +65,6 @@ function parseReferences(field: string, html: string): HtmlFileReference[] {
       insertOffset = slash;
     }
     return { field, path: src, name: nonempty(alt) || sourceFilename(src), alt, startTag, attributes, insertOffset };
-  });
-}
-
-/** 请求体 schema 声明的顶层富文本字段，兼容旧注册表的 (HTML) 说明。 */
-export function getHtmlFields(action: ModuleAction): string[] {
-  const properties = action.requestBody?.schema.properties;
-  if (!isRecord(properties)) return [];
-  return Object.keys(properties).filter(field => {
-    const schema = properties[field];
-    return isRecord(schema) && (schema.textType === 'html' || (typeof schema.description === 'string' && schema.description.endsWith('(HTML)')));
   });
 }
 

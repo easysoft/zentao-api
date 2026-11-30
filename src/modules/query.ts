@@ -1,5 +1,6 @@
 import type { ModuleAction, ModuleActionParam, ModuleActionParamRole, ModuleDefinition, ModuleQueryOptions } from '../types/index.js';
 import { parseZentaoVersion, supportsZentaoVersion } from '../misc/zentao-version.js';
+import { isHtmlField } from './html-fields.js';
 import { objectProps } from './object-props.js';
 import { getStoredModule, storedModules } from './registry-store.js';
 
@@ -107,7 +108,7 @@ export function getModuleActionParams(moduleName: string, actionName: string, op
     }
   }
   for (const param of params) {
-    if (param.description?.endsWith('(HTML)')) param.textType = 'html';
+    if (isHtmlField(param.description, param.textType)) param.textType = 'html';
   }
   return params;
 }

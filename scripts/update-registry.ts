@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { validateMinVersion } from '../src/misc/zentao-version.js';
 import { ACTION_DEFAULTS } from '../src/modules/action-defaults.js';
+import { HTML_DESCRIPTION_MARKER, isHtmlField } from '../src/modules/html-fields.js';
 import { objectProps } from '../src/modules/object-props.js';
 import { defaultResultObjectType, isResultObjectType } from '../src/modules/result-object-type.js';
 import type { ModuleActionMethod, ModuleActionResultObjectType, ModuleActionResultType, ModuleActionType } from '../src/types/module.js';
@@ -623,12 +624,12 @@ export function addHtmlPropertyDescriptions(schema: Record<string, unknown>, tag
     let updatedProperties: Record<string, unknown> | undefined;
     for (const [name, property] of Object.entries(properties)) {
         const objectDescription = descriptions[name];
-        if (typeof objectDescription !== 'string' || !objectDescription.endsWith('(HTML)')
+        if (typeof objectDescription !== 'string' || !isHtmlField(objectDescription)
             || !property || typeof property !== 'object' || Array.isArray(property)) continue;
         const description = typeof property.description === 'string' ? property.description : '';
-        if (description.endsWith('(HTML)')) continue;
+        if (isHtmlField(description)) continue;
         updatedProperties ??= { ...properties };
-        updatedProperties[name] = { ...property, description: description ? `${description} (HTML)` : '(HTML)' };
+        updatedProperties[name] = { ...property, description: description ? `${description} ${HTML_DESCRIPTION_MARKER}` : HTML_DESCRIPTION_MARKER };
     }
     return updatedProperties ? { ...schema, properties: updatedProperties } : schema;
 }

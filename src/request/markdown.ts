@@ -2,7 +2,7 @@ import { parseFragment } from 'parse5';
 import { ZentaoError } from '../misc/errors.js';
 import { explicitBodyFieldSource, parseRequestData } from '../modules/resolve.js';
 import type { MarkdownRenderer, ModuleAction } from '../types/index.js';
-import { getHtmlFields } from './html-files.js';
+import { getHtmlFields } from '../modules/html-fields.js';
 
 // Inspect only text outside HTML elements. Markdown-looking text inside an existing element is literal.
 const blockMarkdown = /^ {0,3}(?:#{1,6}(?:\s|$)|>|(?:[-+*]|\d{1,9}[.)])\s|~{3,}|(?:-{3,}|={3,})\s*$)/m;

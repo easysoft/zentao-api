@@ -12,6 +12,8 @@ function copyGenerator(root: string): void {
   for (const path of [
     'scripts/update-registry.ts',
     'src/modules/action-defaults.ts',
+    'src/modules/html-fields.ts',
+    'src/utils/object.ts',
     'src/modules/object-props.ts',
     'src/modules/result-object-type.ts',
     'src/misc/zentao-version.ts',
