@@ -1,34 +1,10 @@
 import { ZentaoError } from '../misc/errors.js';
 import { validateMinVersion } from '../misc/zentao-version.js';
-import type {
-  ModuleAction,
-  ModuleActionMethod,
-  ModuleActionResultType,
-  ModuleActionType,
-  ModuleDefinition,
-} from '../types/index.js';
+import type { ModuleAction, ModuleDefinition } from '../types/index.js';
 import { isRecord } from '../utils/object.js';
+import { ACTION_DEFAULTS } from './action-defaults.js';
 import { BUILTIN_MODULES } from './generated.js';
 import { defaultResultObjectType, isResultObjectType } from './result-object-type.js';
-
-// 动作类型到 HTTP 方法 / 结果形态的默认推导表：当动作未显式声明 method / resultType 时按 type 补齐。
-const METHOD_BY_TYPE: Partial<Record<ModuleActionType, ModuleActionMethod>> = {
-  list: 'get',
-  get: 'get',
-  create: 'post',
-  update: 'put',
-  delete: 'delete',
-  action: 'post',
-};
-
-const RESULT_TYPE_BY_TYPE: Partial<Record<ModuleActionType, ModuleActionResultType>> = {
-  list: 'list',
-  get: 'object',
-  create: 'object',
-  update: 'object',
-  delete: 'text',
-  action: 'text',
-};
 
 // Map 同时提供按大小写无关的名称查询和按注册顺序枚举。值为深冻结的模块快照。
 let modules = createBuiltinMap();
@@ -85,14 +61,14 @@ export function deepFreeze<T>(value: T): T {
  */
 function normalizeAction(action: ModuleAction, moduleName: string): ModuleAction {
   if (action.method === undefined) {
-    const method = METHOD_BY_TYPE[action.type];
+    const method = ACTION_DEFAULTS[action.type]?.method;
     if (method === undefined) {
       throw new ZentaoError('E_INDETERMINATE_ACTION_METHOD', { action: String(action.name), type: String(action.type) });
     }
     action.method = method;
   }
   if (action.resultType === undefined) {
-    const resultType = RESULT_TYPE_BY_TYPE[action.type];
+    const resultType = ACTION_DEFAULTS[action.type]?.resultType;
     if (resultType === undefined) {
       throw new ZentaoError('E_INDETERMINATE_ACTION_RESULT_TYPE', { action: String(action.name), type: String(action.type) });
     }

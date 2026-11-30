@@ -11,9 +11,10 @@ import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { validateMinVersion } from '../src/misc/zentao-version.js';
+import { ACTION_DEFAULTS } from '../src/modules/action-defaults.js';
 import { objectProps } from '../src/modules/object-props.js';
 import { defaultResultObjectType, isResultObjectType } from '../src/modules/result-object-type.js';
-import type { ModuleActionResultObjectType } from '../src/types/module.js';
+import type { ModuleActionMethod, ModuleActionResultObjectType, ModuleActionResultType, ModuleActionType } from '../src/types/module.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
@@ -424,51 +425,31 @@ function parsePipeOptions(str: string): { value: string; label: string }[] {
 
 interface ClassifiedAction {
     name: string;
-    type: 'list' | 'get' | 'create' | 'update' | 'delete' | 'action';
-    method: 'get' | 'post' | 'put' | 'delete';
-    resultType: 'text' | 'object' | 'list';
+    type: ModuleActionType;
+    method: Lowercase<ModuleActionMethod>;
 }
-
-const ACTION_TYPES = new Set<ClassifiedAction['type']>([
-    'list',
-    'get',
-    'create',
-    'update',
-    'delete',
-    'action',
-]);
-
-const RESULT_TYPE_BY_ACTION_TYPE: Record<ClassifiedAction['type'], ClassifiedAction['resultType']> = {
-    list: 'list',
-    get: 'object',
-    create: 'object',
-    update: 'object',
-    delete: 'text',
-    action: 'text',
-};
 
 function resolveActionType(
     mapping: ActionMapping | undefined,
-    fallback: ClassifiedAction['type'],
+    fallback: ModuleActionType,
     mappingKey: string,
-): ClassifiedAction['type'] {
+): ModuleActionType {
     const mappedType = mapping?.type;
     if (mappedType === undefined) return fallback;
-    if (typeof mappedType === 'string' && ACTION_TYPES.has(mappedType as ClassifiedAction['type'])) {
-        return mappedType as ClassifiedAction['type'];
+    if (typeof mappedType === 'string' && Object.hasOwn(ACTION_DEFAULTS, mappedType)) {
+        return mappedType as ModuleActionType;
     }
     throw new Error(`Invalid action type in action mapping "${mappingKey}".`);
 }
 
 function resolveActionResultType(
     mapping: ActionMapping | undefined,
-    actionType: ClassifiedAction['type'],
-    fallback: ClassifiedAction['resultType'],
+    actionType: ModuleActionType,
     mappingKey: string,
-): ClassifiedAction['resultType'] {
+): ModuleActionResultType {
     const mappedResultType = mapping?.resultType;
     if (mappedResultType === undefined) {
-        return mapping?.type === undefined ? fallback : RESULT_TYPE_BY_ACTION_TYPE[actionType];
+        return ACTION_DEFAULTS[actionType].resultType;
     }
     if (mappedResultType === 'text' || mappedResultType === 'object' || mappedResultType === 'list') {
         return mappedResultType;
@@ -479,7 +460,7 @@ function resolveActionResultType(
 function resolveActionResultObjectType(
     mapping: ActionMapping | undefined,
     moduleName: string,
-    resultType: ClassifiedAction['resultType'],
+    resultType: ModuleActionResultType,
     mappingKey: string,
 ): ModuleActionResultObjectType {
     const value = mapping?.resultObjectType;
@@ -496,35 +477,35 @@ function classifyOperation(httpMethod: string, path: string): ClassifiedAction {
 
     // PUT /resources/:id/{verb} -> action
     if (method === 'put' && !lastSeg.startsWith(':') && secondLast.startsWith(':')) {
-        return { name: lastSeg, type: 'action', method, resultType: 'text' };
+        return { name: lastSeg, type: 'action', method };
     }
 
     // DELETE -> delete
     if (method === 'delete') {
-        return { name: 'delete', type: 'delete', method, resultType: 'text' };
+        return { name: 'delete', type: 'delete', method };
     }
 
     // POST -> create
     if (method === 'post') {
-        return { name: 'create', type: 'create', method, resultType: 'object' };
+        return { name: 'create', type: 'create', method };
     }
 
     // GET with last segment being a param -> get (detail)
     if (method === 'get' && lastSeg.startsWith(':')) {
-        return { name: 'get', type: 'get', method, resultType: 'object' };
+        return { name: 'get', type: 'get', method };
     }
 
     // GET collection (no trailing param) -> list
     if (method === 'get') {
-        return { name: 'list', type: 'list', method, resultType: 'list' };
+        return { name: 'list', type: 'list', method };
     }
 
     // PUT on item path -> update
     if (method === 'put') {
-        return { name: 'update', type: 'update', method, resultType: 'object' };
+        return { name: 'update', type: 'update', method };
     }
 
-    return { name: httpMethod.toLowerCase(), type: 'action', method, resultType: 'text' };
+    return { name: httpMethod.toLowerCase(), type: 'action', method };
 }
 
 // ---------------------------------------------------------------------------
@@ -806,7 +787,7 @@ function buildRegistry(): RegistryBuildResult {
     }
 
     const modules: string[] = [];
-    const actionMetaByModule: Array<{ name: string; actions: Map<string, ClassifiedAction['resultType']> }> = [];
+    const actionMetaByModule: Array<{ name: string; actions: Map<string, ModuleActionResultType> }> = [];
     const actionNameConflicts: ActionNameConflict[] = [];
 
     for (const moduleName of moduleOrder) {
@@ -842,12 +823,12 @@ function buildRegistry(): RegistryBuildResult {
         // Build actions - each entry is the lines BETWEEN { and } (not including the braces)
         const actionBodies: string[] = [];
         const actionDisplayNames: string[] = [];
-        const actionMeta = new Map<string, ClassifiedAction['resultType']>();
+        const actionMeta = new Map<string, ModuleActionResultType>();
         const generatedActions: GeneratedActionRecord[] = [];
 
         const recordAction = (
             name: string,
-            resultType: ClassifiedAction['resultType'],
+            resultType: ModuleActionResultType,
             operations: OperationReference[],
         ) => {
             generatedActions.push({ name, operations });
@@ -889,12 +870,11 @@ function buildRegistry(): RegistryBuildResult {
             const resultType = resolveActionResultType(
                 mergedMapping,
                 'list',
-                'list',
                 actionMapKey('get', first.originalPath),
             );
             const objectTypes = scopedLists.map(scoped => {
                 const key = actionMapKey('get', scoped.originalPath);
-                const scopedType = resolveActionResultType(scoped.mapping, 'list', 'list', key);
+                const scopedType = resolveActionResultType(scoped.mapping, 'list', key);
                 return resolveActionResultObjectType(scoped.mapping, moduleName, scopedType, key);
             });
             if (objectTypes.some(value => !isDeepStrictEqual(value, objectTypes[0]))) {
@@ -973,7 +953,6 @@ function buildRegistry(): RegistryBuildResult {
             const resultType = resolveActionResultType(
                 entry.mapping,
                 actionType,
-                classification.resultType,
                 reference.mappingKey,
             );
             const actionName = entry.mapping?.name ?? classification.name;

@@ -8,6 +8,20 @@ import { addHtmlPropertyDescriptions, parseDescriptionOptions, requireMatchingSc
 import { BUILTIN_MODULES } from '../src/modules/generated';
 import type { ModuleDefinition } from '../src/types';
 
+function copyGenerator(root: string): void {
+  for (const path of [
+    'scripts/update-registry.ts',
+    'src/modules/action-defaults.ts',
+    'src/modules/object-props.ts',
+    'src/modules/result-object-type.ts',
+    'src/misc/zentao-version.ts',
+    'src/misc/errors.ts',
+  ]) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    copyFileSync(new URL(`../${path}`, import.meta.url), join(root, path));
+  }
+}
+
 test('finds options after informational parentheses and keeps nested labels', () => {
   expect(parseDescriptionOptions('状态，默认是assignedTo，字段名（区分大小写）。(assignedTo 指派给我 | openedBy 我创建的（含草稿）)'))
     .toMatchObject({
@@ -47,10 +61,7 @@ describe('registry generator scoped-list merge', () => {
 test('generates object types and rejects inconsistent or invalid scoped metadata without rewriting output', async () => {
   const root = mkdtempSync(join(tmpdir(), 'zentao-registry-object-types-'));
   try {
-    for (const path of ['scripts/update-registry.ts', 'src/modules/object-props.ts', 'src/modules/result-object-type.ts', 'src/misc/zentao-version.ts', 'src/misc/errors.ts']) {
-      mkdirSync(dirname(join(root, path)), { recursive: true });
-      copyFileSync(new URL(`../${path}`, import.meta.url), join(root, path));
-    }
+    copyGenerator(root);
     mkdirSync(join(root, 'data'));
     const list = { tags: ['Widget'], responses: { 200: { content: { 'application/json': {
       schema: { properties: { widgets: { type: 'array' } } },
@@ -71,10 +82,10 @@ test('generates object types and rejects inconsistent or invalid scoped metadata
     const first = mapping['get /parents/{parentID}/widgets'];
     const second = mapping['get /groups/{groupID}/widgets'];
     first.resultObjectType = 'widget'; // An explicit default must agree with an omitted default.
-    Object.assign(mapping['post /widgets'], { module: 'container', name: 'createWidget', resultObjectType: 'widget' });
+    Object.assign(mapping['post /widgets'], { module: 'container', name: 'createWidget', resultType: 'text', resultObjectType: 'widget' });
     mapping['put /widgets/{widgetID}'].resultObjectType = null;
     mapping['put /widgets/{widgetID}/activate'].resultObjectType = 'widget';
-    Object.assign(mapping['get /candidates'], { name: 'candidates', resultObjectType: { param: 'kind', map: { old: 'new' } } });
+    Object.assign(mapping['get /candidates'], { name: 'candidates', type: 'get', resultObjectType: { param: 'kind', map: { old: 'new' } } });
     const run = (...args: string[]) => {
       writeFileSync(join(root, 'scripts/zentao-api-map.json'), JSON.stringify(mapping));
       return spawnSync(process.execPath, [join(root, 'scripts/update-registry.ts'), ...args], { encoding: 'utf8' });
@@ -93,8 +104,12 @@ test('generates object types and rejects inconsistent or invalid scoped metadata
       path: '/{scope}/{scopeID}/widgets', resultGetter: 'widgets', resultObjectType: 'widget',
       pathParams: { scope: { options: [{ value: 'parents', label: 'parents' }, { value: 'groups', label: 'groups' }] } },
     });
-    expect(widget.actions.find(action => action.name === 'candidates')!.resultObjectType).toEqual({ param: 'kind', map: { old: 'new' } });
-    expect(modules.find(module => module.name === 'container')!.actions[0].resultObjectType).toBe('widget');
+    expect(widget.actions.find(action => action.name === 'candidates')).toMatchObject({
+      type: 'get', resultType: 'object', resultObjectType: { param: 'kind', map: { old: 'new' } },
+    });
+    expect(modules.find(module => module.name === 'container')!.actions[0]).toMatchObject({
+      type: 'create', resultType: 'text', resultObjectType: 'widget',
+    });
     const original = readFileSync(output, 'utf8');
     for (const value of [null, 'other', { param: 'kind' }]) {
       first.resultObjectType = value;
@@ -173,10 +188,7 @@ describe('registry generator HTML descriptions', () => {
   test('uses original tags for native and mapped bodies while preserving mapping precedence', async () => {
     const root = mkdtempSync(join(tmpdir(), 'zentao-registry-html-'));
     try {
-      for (const path of ['scripts/update-registry.ts', 'src/modules/object-props.ts', 'src/modules/result-object-type.ts', 'src/misc/zentao-version.ts', 'src/misc/errors.ts']) {
-        mkdirSync(dirname(join(root, path)), { recursive: true });
-        copyFileSync(new URL(`../${path}`, import.meta.url), join(root, path));
-      }
+      copyGenerator(root);
       mkdirSync(join(root, 'data'));
       const mappedBody = {
         type: 'object', required: false, mediaType: 'application/x-www-form-urlencoded',

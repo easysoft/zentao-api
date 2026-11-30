@@ -1,6 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { fileURLToPath } from 'url';
+import { ACTION_DEFAULTS } from '../src/modules/action-defaults.js';
 import { getModule, getModuleNames } from '../src/modules/registry.js';
 import type { ModuleAction, ModuleActionParam, ModuleDefinition } from '../src/types/index.js';
 import { defaultResultObjectType } from '../src/modules/result-object-type.js';
@@ -136,12 +137,12 @@ function renderRequestBody(action: ModuleAction): string {
 }
 
 function renderResponse(action: ModuleAction, moduleName: string): string {
+  const resultType = action.resultType ?? ACTION_DEFAULTS[action.type].resultType;
   const lines = [
-    `- 返回形态：\`${action.resultType}\``,
+    `- 返回形态：\`${resultType}\``,
   ];
   const objectType = action.resultObjectType === undefined
-    ? defaultResultObjectType(moduleName, action.resultType ?? (action.type === 'list' ? 'list'
-      : ['get', 'create', 'update'].includes(action.type) ? 'object' : 'text'))
+    ? defaultResultObjectType(moduleName, resultType)
     : action.resultObjectType;
   if (objectType === null) {
     lines.push('- 对象类型：无统一对象类型');
@@ -193,6 +194,10 @@ function renderSdkExample(module: ModuleDefinition, action: ModuleAction): strin
   ].join('\n');
 }
 
+function httpMethod(action: ModuleAction): string {
+  return (action.method ?? ACTION_DEFAULTS[action.type].method).toUpperCase();
+}
+
 function renderAction(module: ModuleDefinition, action: ModuleAction): string {
   const title = action.display || String(action.name);
   const description = action.description ? `\n${action.description}\n` : '';
@@ -201,7 +206,7 @@ function renderAction(module: ModuleDefinition, action: ModuleAction): string {
     `## ${title}`,
     description,
     `- SDK 调用：\`request("${module.name}/${action.name}", params)\``,
-    `- HTTP：\`${String(action.method).toUpperCase()} ${action.path}\``,
+    `- HTTP：\`${httpMethod(action)} ${action.path}\``,
     `- 动作类型：\`${action.type}\``,
     `- 最低禅道版本：${action.minVersion.map(version => `\`${version}\``).join(' / ')}`,
     '',
@@ -229,7 +234,7 @@ function renderAction(module: ModuleDefinition, action: ModuleAction): string {
 
 function renderModulePage(module: ModuleDefinition): string {
   const rows = module.actions
-    .map((action) => `| \`${action.name}\` | ${escapeTable(action.display ?? '')} | \`${String(action.method).toUpperCase()}\` | \`${escapeTable(action.path)}\` |`)
+    .map((action) => `| \`${action.name}\` | ${escapeTable(action.display ?? '')} | \`${httpMethod(action)}\` | \`${escapeTable(action.path)}\` |`)
     .join('\n');
 
   return [

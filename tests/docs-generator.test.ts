@@ -3,6 +3,15 @@ import type { ModuleDefinition } from '../src/types';
 import { renderZentaoApiDocs } from '../scripts/generate-zentao-api-docs';
 
 describe('ZenTao API docs generator', () => {
+  test('derives omitted method and response metadata for authored actions', () => {
+    const { pages } = renderZentaoApiDocs([{ name: 'fixture', actions: [
+      { minVersion: ['22.0'], type: 'create', name: 'new', path: '/fixtures' },
+    ] }]);
+    expect(pages[0].content).toContain('- HTTP：`POST /fixtures`');
+    expect(pages[0].content).toContain('- 返回形态：`object`');
+    expect(pages[0].content).toContain('- 对象类型：`fixture`');
+  });
+
   test('renders fixed, default, absent and parameter-driven result types', () => {
     const base = { minVersion: ['22.0'], type: 'get' as const, path: '/fixture', resultType: 'object' as const };
     const { pages } = renderZentaoApiDocs([{ name: 'fixture', actions: [
