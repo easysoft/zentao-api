@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import vm from 'node:vm';
+import { build as buildWithEsbuild } from 'esbuild';
+import { build as buildWithVite } from 'vite';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -22,12 +24,24 @@ async function buildOrThrow(options: Parameters<typeof Bun.build>[0]): Promise<v
 
 const dir = mkdtempSync(join(tmpdir(), 'zentao-api-browser-smoke-'));
 
-async function bundleConsumer(name: string, source: string, minify = true): Promise<string> {
-  const entry = join(dir, 'consumer.ts');
-  const outdir = join(dir, name);
+type Bundler = 'bun' | 'esbuild' | 'vite';
+
+async function bundleConsumer(name: string, source: string, bundler: Bundler, minify = true): Promise<string> {
+  const entry = join(dir, `${name}.ts`);
+  const outdir = join(dir, bundler, name);
+  const outfile = join(outdir, 'consumer.mjs');
   writeFileSync(entry, source);
-  await buildOrThrow({ entrypoints: [entry], outdir, target: 'browser', format: 'esm', minify });
-  return join(outdir, 'consumer.js');
+  if (bundler === 'vite') {
+    await buildWithVite({
+      root: dir, configFile: false, logLevel: 'silent',
+      build: { outDir: outdir, lib: { entry, formats: ['es'], fileName: () => 'consumer.mjs' }, minify },
+    });
+  } else if (bundler === 'esbuild') {
+    await buildWithEsbuild({ entryPoints: [entry], outfile, bundle: true, platform: 'browser', format: 'esm', minify });
+  } else {
+    await buildOrThrow({ entrypoints: [entry], outdir, naming: 'consumer.mjs', target: 'browser', format: 'esm', minify });
+  }
+  return outfile;
 }
 
 try {
@@ -37,31 +51,42 @@ try {
   const esmPath = await bundleConsumer('esm', [
     "export { ZentaoClient, VERSION, BUILD, request, createLink, extractFileIdFromUrl, extractFileIdsFromHtml, parseLink } from 'zentao-api/browser';",
     "export type { ActionAssistant, ClientRequestOptions, ResponseData, LinkProfile, CreateLinkOptions, ParseLinkOptions, ZentaoLink } from 'zentao-api/browser';",
-  ].join('\n'), false);
+  ].join('\n'), 'bun', false);
   const esmBundle = readFileSync(esmPath, 'utf8');
   assert(!/\bfrom\s+['"]node:/.test(esmBundle), 'Browser ESM bundle contains a static node: import.');
   assert(!/\brequire\(\s*['"]node:/.test(esmBundle), 'Browser ESM bundle contains a static node: require.');
   assert(esmBundle.includes('ZentaoClient'), 'Browser ESM bundle does not include SDK exports.');
 
-  const clientPath = await bundleConsumer('client-only', [
-    "import { ZentaoClient } from 'zentao-api';",
-    "export const connect = url => new ZentaoClient(url);",
-  ].join('\n'));
-  assert(!readFileSync(clientPath, 'utf8').includes('/settings/workhours'), 'Client-only bundle includes registry initialization.');
+  for (const bundler of ['bun', 'esbuild', 'vite'] as const) {
+    const clientPath = await bundleConsumer('client-only', [
+      "import { ZentaoClient } from 'zentao-api';",
+      "export const connect = url => new ZentaoClient(url);",
+    ].join('\n'), bundler);
+    const { connect } = await import(pathToFileURL(clientPath).href);
+    assert(connect('https://example.test').baseUrl === 'https://example.test/api.php/v2', `${bundler}: client-only import failed.`);
+    assert(!readFileSync(clientPath, 'utf8').includes('/settings/workhours'), `${bundler}: client-only bundle includes registry initialization.`);
 
-  const requestPath = await bundleConsumer('request-only', [
-    "import { request } from 'zentao-api';",
-    "export const workHours = client => request('setting/workHours', {}, { client });",
-  ].join('\n'));
-  const { workHours } = await import(pathToFileURL(requestPath).href);
-  const settings = await workHours({
-    getZentaoConfig: async () => ({ version: '23.0' }),
-    request: async (path: string) => {
-      assert(path === '/settings/workhours', 'Bundled request did not resolve the work hours action.');
-      return Response.json({ dailyWorkHours: 8, effortUnit: 'hour' });
-    },
-  });
-  assert(settings.data?.dailyWorkHours === 8, 'Bundled request did not apply the built-in work hours override.');
+    const modulePath = await bundleConsumer('module-only', [
+      "import { getModule } from 'zentao-api';",
+      "export const settings = getModule('setting');",
+    ].join('\n'), bundler);
+    const { settings } = await import(pathToFileURL(modulePath).href);
+    assert(settings?.actions.some((action: { name: string }) => action.name === 'workHours'), `${bundler}: getModule lost a built-in override.`);
+
+    const requestPath = await bundleConsumer('request-only', [
+      "import { request } from 'zentao-api';",
+      "export const workHours = client => request('setting/workHours', {}, { client });",
+    ].join('\n'), bundler);
+    const { workHours } = await import(pathToFileURL(requestPath).href);
+    const result = await workHours({
+      getZentaoConfig: async () => ({ version: '23.0' }),
+      request: async (path: string) => {
+        assert(path === '/settings/workhours', `${bundler}: request resolved the wrong work hours path.`);
+        return Response.json({ dailyWorkHours: 8, effortUnit: 'hour' });
+      },
+    });
+    assert(result.data?.dailyWorkHours === 8, `${bundler}: request lost a built-in override.`);
+  }
 
   let receivedBody: unknown;
   let receivedToken: string | undefined;

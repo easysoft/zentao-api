@@ -1,4 +1,8 @@
-// 这里的公开 API 依赖内置注册表初始化。单独导入低层客户端时打包器可以移除整个入口。
+// Rollup 会跳过直接转发的请求导出。通过本地绑定导出，让使用请求的消费者也加载注册表。
+import { iteratePages, request } from './request/index.js';
+import { readImageFile } from './request/read-image-file.js';
+
+export { iteratePages, request, readImageFile };
 export {
   defineModuleActions,
   defineModules,
@@ -15,11 +19,5 @@ export {
   getModuleActionParams,
   getObjectProps,
 } from './modules/registry.js';
-export {
-  iteratePages,
-  request,
-  type BuiltinRequestName,
-  type RequestParamsFor,
-  type RequestResultFor,
-} from './request/index.js';
-export { readImageFile, type ImageFileContent } from './request/read-image-file.js';
+export type { BuiltinRequestName, RequestParamsFor, RequestResultFor } from './request/index.js';
+export type { ImageFileContent } from './request/read-image-file.js';
