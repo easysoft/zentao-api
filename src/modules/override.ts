@@ -3,7 +3,8 @@ import { extractResult } from './resolve.js';
 import { snapshotToMarkdown } from '../utils/doc-helper/markdown.js';
 import { isRecord } from '../utils/index.js';
 import type { request as moduleRequest } from '../request/index.js';
-import { classifyWriteReceipt, trackWrite, writeAttempts } from '../request/write-outcome.js';
+import { classifyWriteReceipt } from '../request/write-outcome.js';
+import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
 import { captureFileSession } from '../client/index.js';
 import { asTransportError, ZentaoError } from '../misc/errors.js';
 import { VERSION_23_MINIMUMS } from '../misc/zentao-version.js';
@@ -12,7 +13,7 @@ import type { HttpMethod, ModuleActionRequestCallback } from '../types/index.js'
 /** 这些内置接口要求 JSON，不能把 HTTP 200 的 PHP/SQL 错误文本视为成功。 */
 const requestJSON: ModuleActionRequestCallback = async info => {
   const { request: command, body, bodyType, client, timeout, insecure, actionAssistant } = info;
-  const write = writeAttempts.get(info);
+  const write = getWriteAttempt(info);
   if (write) write.phase = 'dispatching';
   const response = await client.request(command.path, trackWrite({
     method: command.action.method!.toUpperCase() as HttpMethod,
@@ -40,7 +41,7 @@ const requestJSON: ModuleActionRequestCallback = async info => {
 /** 代码库接口只有 status=success 才成功，表单校验还可能返回 result=fail。 */
 const requestCoderJSON: ModuleActionRequestCallback = async info => {
   const response = await requestJSON(info);
-  const write = writeAttempts.get(info);
+  const write = getWriteAttempt(info);
   if (write) {
     const receipt = classifyWriteReceipt(response);
     write.outcome = receipt === 'confirmed' && !(isRecord(response) && response.status === 'success') ? 'unknown' : receipt;
@@ -402,7 +403,7 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
   extendModuleAction('bug', 'confirm', {
     request: async info => {
       const { request: command, body, client, timeout, insecure, actionAssistant, options } = info;
-      const write = writeAttempts.get(info);
+      const write = getWriteAttempt(info);
       if (write) write.phase = 'preparing';
       const data = { ...(body as Record<string, unknown>) };
       const fields = ['status', 'assignedTo', 'type', 'pri', 'deadline', 'mailto'];

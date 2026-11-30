@@ -2,7 +2,7 @@ import { asTransportError, isZentaoConfigFetchError, ZentaoError } from '../misc
 import { parseZentaoVersion } from '../misc/zentao-version.js';
 import { assertInsecureSupported, fetchWithInsecureTls } from '../misc/environment.js';
 import { getGlobalOptions, setGlobalOptions } from '../misc/global-options.js';
-import { rejectionStatuses, writeAttempts } from '../request/write-outcome.js';
+import { getWriteAttempt, isWriteRejectionStatus } from './write-attempt.js';
 import { getProfileOrThrow, saveLoginProfile, switchProfile, updateProfileServerConfig } from '../profiles/index.js';
 import { isRecord, normalizeSiteUrl } from '../utils/index.js';
 import type {
@@ -419,7 +419,7 @@ export class ZentaoClient {
   async request(path: string, options: ClientRequestOptions & { responseType: 'blob' }): Promise<Blob>;
   async request<T = unknown>(path: string, options?: ClientRequestOptions): Promise<T>;
   async request(path: string, options: ClientRequestOptions = {}): Promise<unknown> {
-    const write = writeAttempts.get(options);
+    const write = getWriteAttempt(options);
     if (write) write.phase = 'preparing';
     const url = buildUrl(this.baseUrl, path, options.query);
     if (write) write.phase = 'dispatching';
@@ -442,7 +442,7 @@ export class ZentaoClient {
     token?: string,
     fetchOptions: Pick<RequestInit, 'cache' | 'credentials'> = {},
   ): Promise<unknown> {
-    const write = writeAttempts.get(options);
+    const write = getWriteAttempt(options);
     if (write) write.phase = 'preparing';
     const globals = getGlobalOptions();
     const method: HttpMethod = options.method ?? 'GET';
@@ -482,7 +482,7 @@ export class ZentaoClient {
       if (write && !signal.aborted) write.phase = 'dispatching';
       const response = await fetchWithInsecureTls(insecure, url, init);
       if (!response.ok) {
-        if (write && rejectionStatuses.has(response.status)) write.outcome = 'rejected';
+        if (write && isWriteRejectionStatus(response.status)) write.outcome = 'rejected';
         throw new ZentaoError('E_HTTP_ERROR', {
           status: response.status,
           statusText: response.statusText,

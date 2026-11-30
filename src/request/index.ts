@@ -25,7 +25,8 @@ import { HtmlFileRequest, setFileUid } from './html-file-request.js';
 import { renderExplicitMarkdown } from './markdown.js';
 import { assertListPage, pagerNumber, setIterationPage, type PageCursor } from './pagination.js';
 import { resolveRequestVersion } from './version.js';
-import { classifyWriteError, classifyWriteReceipt, readFileReceipt, trackWrite, type FileReceipt, type WriteAttempt } from './write-outcome.js';
+import { classifyWriteError, trackWrite, type WriteAttempt } from '../client/write-attempt.js';
+import { classifyWriteReceipt, readFileReceipt, type FileReceipt } from './write-outcome.js';
 
 type BuiltinActionName<M extends BuiltinModuleName> = Extract<keyof BuiltinActionMeta[M], string>;
 type BuiltinListRequestName = BuiltinModuleName;
