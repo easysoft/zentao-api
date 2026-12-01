@@ -26,7 +26,7 @@ Single file: `bun test tests/client.test.ts`
 
 ## Architecture
 
-Use [the SDK architecture map](specs/architecture.md) to find each rule, its owner and its contract tests. [The governance record](specs/architecture-progress.md) tracks decisions and open compatibility questions. After building, `bun run architecture:check --dot` prints the module-level ESM dependency graph.
+The registry in `src/modules/` owns action definitions. The request layer in `src/request/` resolves and dispatches those actions through the HTTP client in `src/client/`. After building, `bun run architecture:check --dot` prints the module-level ESM dependency graph.
 
 ## Code Generation
 
