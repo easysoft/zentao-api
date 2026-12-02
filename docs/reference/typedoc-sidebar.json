@@ -316,6 +316,10 @@
         "link": "/reference/type-aliases/ModuleName.md"
       },
       {
+        "text": "ObjectProp",
+        "link": "/reference/type-aliases/ObjectProp.md"
+      },
+      {
         "text": "RequestParamsFor",
         "link": "/reference/type-aliases/RequestParamsFor.md"
       },

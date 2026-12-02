@@ -191,7 +191,7 @@ describe('module registry', () => {
     expect(getModuleAction('execution', 'executionMembers')!.pagerGetter).toBeUndefined();
   });
 
-  test('getObjectProps returns Chinese labels for OpenAPI object modules', () => {
+  test('getObjectProps returns labeled property definitions for OpenAPI object modules', () => {
     const objectModules = [
       'user', 'program', 'product', 'project', 'execution', 'productplan',
       'story', 'epic', 'requirement', 'bug', 'testcase', 'task',
@@ -202,24 +202,39 @@ describe('module registry', () => {
       const props = getObjectProps(name);
       expect(props, name).toBeDefined();
       expect(Object.keys(props).length, name).toBeGreaterThan(0);
-      for (const [field, label] of Object.entries(props)) {
-        expect(label.length, `${name}.${field}`).toBeGreaterThan(0);
+      for (const [field, prop] of Object.entries(props)) {
+        const path = `${name}.${field}`;
+        expect(prop.label.length, path).toBeGreaterThan(0);
+        expect(prop.type, path).toBeDefined();
+        expect([1, 2, 3], path).toContain(prop.visibility ?? 0);
+        if (prop.type === 'enum') expect(prop.enumValues?.length, path).toBeGreaterThan(0);
       }
     }
-    expect(getObjectProps('product').projects).toBe('关联项目数');
-    expect(getObjectProps('project').teamMembers).toBe('团队成员');
-    expect(getObjectProps('execution').projectName).toBe('所属项目');
-    expect(getObjectProps('issue').title).toBe('问题名称');
-    expect(getObjectProps('issue').objectID).toBe('关联对象');
-    expect(getObjectProps('issue').approvedDate).toBe('审批日期');
-    expect(getObjectProps('risk').name).toBe('风险名称');
-    expect(getObjectProps('meeting').name).toBe('会议名称');
-    expect(getObjectProps('doc').title).toBe('文档标题');
-    expect(getObjectProps('doc').objects).toBe('所属对象');
-    expect(getObjectProps('doc').order).toBe('排序');
-    expect(getObjectProps('todo').name).toBe('待办名称');
-    expect(getObjectProps('workflow').name).toBe('工作流名');
-    expect(getObjectProps('my').todo).toBe('我的待办');
+    expect(getObjectProps('product').projects).toMatchObject({ label: '关联项目数', type: 'number' });
+    expect(getObjectProps('user').account.visibility).toBe(1);
+    expect(getObjectProps('user').resetToken.visibility).toBe(3);
+    expect(getObjectProps('file').size.type).toBe('number');
+    expect(getObjectProps('task').estimate.type).toBe('number');
+    expect(getObjectProps('task').team.type).toBe('any');
+    expect(getObjectProps('execution').projectInfo.type).toBe('object');
+    expect(getObjectProps('testcase').steps.type).toBe('array');
+    expect(getObjectProps('testcase').needconfirm.enumValues).toEqual([false, true]);
+    expect(getObjectProps('doc').draft.objectProps?.version.type).toBe('number');
+    expect(getObjectProps('doc').content.textType).toBe('html');
+    expect(getObjectProps('project').teamMembers.label).toBe('团队成员');
+    expect(getObjectProps('execution').projectName.label).toBe('所属项目');
+    expect(getObjectProps('issue').title.label).toBe('问题名称');
+    expect(getObjectProps('issue').objectID.label).toBe('关联对象');
+    expect(getObjectProps('issue').approvedDate.label).toBe('审批日期');
+    expect(getObjectProps('risk').name.label).toBe('风险名称');
+    expect(getObjectProps('meeting').name.label).toBe('会议名称');
+    expect(getObjectProps('doc').title.label).toBe('文档标题');
+    expect(getObjectProps('doc').objects.label).toBe('所属对象');
+    expect(getObjectProps('doc').order.label).toBe('排序');
+    expect(getObjectProps('todo').name.label).toBe('待办名称');
+    expect(getObjectProps('workflow').name.label).toBe('工作流名');
+    expect(getObjectProps('my').todo.label).toBe('我的待办');
+    expect(getObjectProps('bug').steps).toEqual({ label: '重现步骤', type: 'text', textType: 'html', visibility: 2 });
   });
 
   test('classifies OpenAPI brace-style detail paths as get', () => {

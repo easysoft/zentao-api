@@ -3,6 +3,7 @@ import { iteratePages, request } from './request/index.js';
 import { readImageFile } from './request/read-image-file.js';
 
 export { iteratePages, request, readImageFile };
+export type { ObjectProp } from './modules/object-props.js';
 export {
   defineModuleActions,
   defineModules,

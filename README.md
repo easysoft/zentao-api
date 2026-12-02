@@ -413,7 +413,7 @@ import {
 const modules = getModuleNames();
 const action = getModuleAction('bug', 'create');
 const params = getModuleActionParams('bug', 'create');
-const labels = getObjectProps('bug');
+const steps = getObjectProps('bug').steps; // { label: '重现步骤', type: 'text', textType: 'html', visibility: 2 }
 
 const supported = getModule('story', { version: 'biz13.0' });
 const unavailable = getModuleAction('story', 'getGrades', { version: 'biz13.0' }); // undefined

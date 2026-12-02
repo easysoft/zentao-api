@@ -165,7 +165,7 @@ describe('registry generator HTML descriptions', () => {
     },
   );
 
-  test('matches only known top-level object fields with an HTML suffix', () => {
+  test('matches only known top-level object fields marked as HTML', () => {
     const schema = { properties: { desc: { description: '描述' }, Desc: { description: '大写字段' }, comment: { description: '备注' } } };
     for (const tag of ['System', 'Workflow', 'unknown', undefined]) {
       expect(addHtmlPropertyDescriptions(schema, tag)).toBe(schema);

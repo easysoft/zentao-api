@@ -617,15 +617,13 @@ interface RegistryRequestBody {
 }
 
 export function addHtmlPropertyDescriptions(schema: Record<string, unknown>, tag?: string): Record<string, unknown> {
-    const descriptions = objectProps[tag?.toLowerCase() ?? ''];
+    const props = objectProps[tag?.toLowerCase() ?? ''];
     const properties = schema.properties;
-    if (!descriptions || !properties || typeof properties !== 'object' || Array.isArray(properties)) return schema;
+    if (!props || !properties || typeof properties !== 'object' || Array.isArray(properties)) return schema;
 
     let updatedProperties: Record<string, unknown> | undefined;
     for (const [name, property] of Object.entries(properties)) {
-        const objectDescription = descriptions[name];
-        if (typeof objectDescription !== 'string' || !isHtmlField(objectDescription)
-            || !property || typeof property !== 'object' || Array.isArray(property)) continue;
+        if (props[name]?.textType !== 'html' || !property || typeof property !== 'object' || Array.isArray(property)) continue;
         const description = typeof property.description === 'string' ? property.description : '';
         if (isHtmlField(description)) continue;
         updatedProperties ??= { ...properties };

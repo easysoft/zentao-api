@@ -2,9 +2,9 @@
 
 # Function: getObjectProps()
 
-> **getObjectProps**(`objectType`): `Record`\<`string`, `string`\>
+> **getObjectProps**(`objectType`): `Record`\<`string`, [`ObjectProp`](../type-aliases/ObjectProp.md)\>
 
-获取对象属性。
+获取禅道对象的字段定义。
 
 ## Parameters
 
@@ -14,6 +14,6 @@
 
 ## Returns
 
-`Record`\<`string`, `string`\>
+`Record`\<`string`, [`ObjectProp`](../type-aliases/ObjectProp.md)\>
 
-对象属性。
+字段名到属性定义的映射，每项包含显示标签 `label`。

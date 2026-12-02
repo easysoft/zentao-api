@@ -89,6 +89,7 @@
 | [ModuleActionResultType](type-aliases/ModuleActionResultType.md) | 模块动作结果形态。 |
 | [ModuleActionType](type-aliases/ModuleActionType.md) | 模块动作类型：基础 CRUD 或自定义动作。 |
 | [ModuleName](type-aliases/ModuleName.md) | 内置模块名称，同时允许用户扩展自定义模块名。 |
+| [ObjectProp](type-aliases/ObjectProp.md) | 禅道对象的字段定义。 |
 | [RequestParamsFor](type-aliases/RequestParamsFor.md) | 根据内置请求名推导出的参数类型。字段细节以运行时 registry 为准，这里保持可扩展。 |
 | [RequestProcessOptions](type-aliases/RequestProcessOptions.md) | - |
 | [RequestResultFor](type-aliases/RequestResultFor.md) | 根据内置请求名推导出的 `ResponseData.data` 类型。 |
@@ -126,7 +127,7 @@
 | [getModuleAction](functions/getModuleAction.md) | 获取指定模块下的某个动作。 |
 | [getModuleActionParams](functions/getModuleActionParams.md) | 获取指定模块下的某个动作的参数。 |
 | [getModuleNames](functions/getModuleNames.md) | 返回当前运行时注册表中的所有模块名。 |
-| [getObjectProps](functions/getObjectProps.md) | 获取对象属性。 |
+| [getObjectProps](functions/getObjectProps.md) | 获取禅道对象的字段定义。 |
 | [getProfile](functions/getProfile.md) | 获取指定 profile。 |
 | [getProfileKey](functions/getProfileKey.md) | 根据 profile 的账号和禅道站点地址生成稳定 key。 |
 | [isModuleName](functions/isModuleName.md) | 判断模块名是否已注册。 |
