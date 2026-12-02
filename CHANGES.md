@@ -1,5 +1,26 @@
 # 变更日志
 
+## 0.9.5 - 2026-12-02
+
+### 变更
+
+- **`getObjectProps()` 的返回类型从 `Record<string, string>` 改为 `Record<string, ObjectProp>`。** 读取标签时，请将 `getObjectProps('bug').steps` 改为 `getObjectProps('bug').steps.label`。原先通过标签的 `(HTML)` 后缀识别富文本的代码，请改用 `textType === 'html'`。
+- 新导出的 `ObjectProp` 类型提供字段的业务类型、展示优先级，以及适用的枚举值、文本格式和嵌套字段定义。
+- 保存 profile 和返回账户记录时，减少对嵌套配置的重复复制。
+
+### 修复
+
+- 使用 Bun、esbuild 或 Vite 按需打包时，单独导入 `request` 或 `getModule` 也能使用内置动作。仅导入 `ZentaoClient` 时可省去注册表。
+- `defineModules()` 批量注册遇到无效定义时，整批改动均不生效。请求在等待禅道版本检查期间遇到动作更新时，仍使用发起请求时选定的定义。
+
+### 测试
+
+- 增加字段定义、批量注册失败、并发更新动作及原始响应与克隆均取消时的回归测试。验证三种浏览器打包器的按需导入，以及浏览器全局包和 ESM 入口的版本与构建时间一致。
+
+### 文档
+
+- 更新 README 中读取字段定义的示例，并在 SDK 参考中补充 `ObjectProp` 各属性的含义。
+
 ## 0.9.4 - 2026-11-23
 
 ### 新增
