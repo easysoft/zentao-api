@@ -146,6 +146,11 @@ Schema:
       "description": "所属产品线",
       "format": "int32"
     },
+    "workflowGroup": {
+      "type": "integer",
+      "description": "产品流程 ID，站点要求选择流程时必填。调用 workflowgroup/productOptions 获取可选流程，传入选中项的 id。MCP 默认使用 zentao_workflowgroup（action=productOptions），底层接口为 GET /workflowgroups/product。",
+      "format": "int32"
+    },
     "type": {
       "type": "string",
       "description": "类型(normal 正常 | branch 多分支 | platform 多平台)"
@@ -218,6 +223,7 @@ const result = await request("product/create", {
   "name": "<string>",
   "program": 1,
   "line": 1,
+  "workflowGroup": 1,
   "type": "<string>",
   "PO": "<string>",
   "reviewer": [
