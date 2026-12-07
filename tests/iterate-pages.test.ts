@@ -91,6 +91,45 @@ test.each([1, 2])('reports incomplete results when page %i lacks its pager', asy
   expect(pages).toEqual(missing === 1 ? [1] : [1, 2]);
 });
 
+test('product workflow options collect eligible IDs and names across raw pages', async () => {
+  const firstPage = {
+    1: { id: 1, name: 'Dedicated', status: 'normal', exclusive: '1' },
+    2: { id: 2, name: 'Paused', status: 'pause', exclusive: 0 },
+    3: { id: 3, name: 'Unknown exclusivity', status: 'normal', exclusive: null },
+  };
+  const secondPage = [
+    { id: '4', name: 'Default', status: 'normal', exclusive: '0', code: 'default' },
+    { id: 5, name: 'Custom', status: 'normal', exclusive: 0, createdBy: 'admin' },
+  ];
+  const { pages, queries } = serve(page => ({
+    groups: page === 1 ? firstPage : secondPage,
+    pager: { pageID: String(page), recPerPage: '3', recTotal: '5' },
+  }));
+
+  const result = await request('workflowgroup/productOptions');
+  expect(result.data).toEqual([{ id: 4, name: 'Default' }, { id: 5, name: 'Custom' }]);
+  expect(result.pager).toBeUndefined();
+  expect(pages).toEqual([1, 2]);
+  expect(queries.map(query => query.get('browseType'))).toEqual(['normal', 'normal']);
+
+  const raw = await request('workflowgroup/productOptions', {}, { raw: true });
+  expect(raw).toMatchObject({ groups: firstPage, pager: { recTotal: '5' } });
+  expect(pages).toEqual([1, 2, 1]);
+});
+
+test('product workflow options distinguish an empty selection from an unavailable later page', async () => {
+  let denied = false;
+  serve(page => {
+    if (page === 2 && denied) return { status: 'fail', message: 'Access denied' };
+    return { groups: [{ id: page, name: 'Dedicated', status: 'normal', exclusive: 1 }],
+      pager: { pageID: page, recPerPage: 1, recTotal: 2 } };
+  });
+  expect((await request('workflowgroup/productOptions')).data).toEqual([]);
+  denied = true;
+  await expect(request('workflowgroup/productOptions', {}, { throwOnFail: true }))
+    .rejects.toMatchObject({ code: 'E_API_FAILED', params: { message: 'Access denied' } });
+});
+
 test('request still returns one page, including responses without pagination', async () => {
   const { pages } = serve(page => ({ ...repoPage(page), ...(page === 2 ? { pager: undefined } : {}) }));
   const first = await request('repo', params, { filter: ['id>2'] });

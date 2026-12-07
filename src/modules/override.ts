@@ -3,7 +3,8 @@ import { extractResult } from './resolve.js';
 import { snapshotToMarkdown } from '../utils/doc-helper/markdown.js';
 import { isRecord } from '../utils/object.js';
 import type { request as moduleRequest } from '../request/index.js';
-import { classifyWriteReceipt } from '../request/write-outcome.js';
+import { classifyWriteReceipt, positiveID } from '../request/write-outcome.js';
+import { assertListPage, pagerNumber } from '../request/pagination.js';
 import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
 import { captureFileSession } from '../client/index.js';
 import { asTransportError, ZentaoError } from '../misc/errors.js';
@@ -35,6 +36,35 @@ const requestJSON: ModuleActionRequestCallback = async info => {
       httpStatus: response.status,
       responseText,
     };
+  }
+};
+
+/** The product picker consumes the full set, including options after an all-exclusive page. */
+const requestProductWorkflowOptions: ModuleActionRequestCallback = async info => {
+  const groups: { id: number; name: string }[] = [];
+  for (let pageID = 1; ; pageID++) {
+    const query = { browseType: 'normal', orderBy: 'id_asc', recPerPage: 100, pageID };
+    const page = await requestJSON({ ...info, request: { ...info.request, query } });
+    if (info.options.raw || (isRecord(page) && page.status === 'fail')) return page;
+    if (!isRecord(page) || page.status !== 'success' || !(isRecord(page.groups) || Array.isArray(page.groups))) {
+      return { status: 'fail', message: (isRecord(page) && page.message) || 'Invalid product workflow response.' };
+    }
+
+    const rows: unknown[] = Object.values(page.groups);
+    const pager = isRecord(page.pager) ? {
+      page: pagerNumber(page.pager.pageID),
+      recPerPage: pagerNumber(page.pager.recPerPage),
+      total: pagerNumber(page.pager.recTotal),
+    } : undefined;
+    const batch = { status: 'success' as const, data: rows, pager };
+    assertListPage('workflowgroup/productOptions', { pageID, rowCount: rows.length }, batch);
+
+    for (const row of rows) {
+      if (!isRecord(row) || row.status !== 'normal' || (row.exclusive !== 0 && row.exclusive !== '0')) continue;
+      const id = positiveID(row.id);
+      if (id && typeof row.name === 'string') groups.push({ id, name: row.name });
+    }
+    if (pageID * batch.pager.recPerPage >= batch.pager.total) return { status: 'success', groups };
   }
 };
 
@@ -143,6 +173,11 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
   extendModuleAction('db', 'table', {
     resultGetter: data => isRecord(data) ? data.table ?? data : data,
   });
+
+  // Page controls belong to the underlying route. The picker returns all eligible options.
+  extendModuleAction('workflowgroup', 'productOptions', ({ params, pagerGetter, ...action }) => ({
+    ...action, request: requestProductWorkflowOptions,
+  }));
 
   // 代码库接口尚未纳入 OpenAPI，需部署对应 API 2.0 实现。
   const coderMinVersion = ['22.7', 'biz13.7', 'max8.7', 'ipd5.7'];
