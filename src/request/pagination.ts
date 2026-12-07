@@ -49,7 +49,7 @@ export function setIterationPage(
 }
 
 export function assertListPage<Row>(
-  name: string, cursor: PageCursor, response: ResponseData<Row[]>,
+  name: string, cursor: Pick<PageCursor, 'pageID' | 'rowCount'>, response: ResponseData<Row[]>,
 ): asserts response is ListPage<Row> {
   const { pager } = response;
   const invalid = (reason: string) => new ZentaoError('E_PAGINATION_INCOMPLETE', {
