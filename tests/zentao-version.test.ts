@@ -104,10 +104,10 @@ describe('ZenTao versions and registry filtering', () => {
 
   test('assigns historical, db, knowledge and coder version cohorts including builtin overrides', () => {
     const actions = getModuleNames().flatMap(name => getModule(name)!.actions);
-    expect(actions).toHaveLength(365);
+    expect(actions).toHaveLength(366);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(oldVersions))).toHaveLength(106);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(newVersions))).toHaveLength(124);
-    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(latestVersions))).toHaveLength(132);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(latestVersions))).toHaveLength(133);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(version23))).toHaveLength(3);
     expect(getModule('db')!.actions.every(action => JSON.stringify(action.minVersion)
       === JSON.stringify(latestVersions))).toBe(true);

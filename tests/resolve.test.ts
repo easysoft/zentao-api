@@ -124,6 +124,14 @@ describe('resolveActionRequest', () => {
     }));
   });
 
+  test('sends the optional product workflow group in the create body', () => {
+    const product = { name: 'Workflow product' };
+    expect(getModuleAction('product', 'create')?.requestBody?.schema.properties)
+      .toMatchObject({ workflowGroup: { type: 'integer' } });
+    expect(resolveRegisteredAction('product', 'create', { ...product, workflowGroup: 7 }).data).toHaveProperty('workflowGroup', 7);
+    expect(resolveRegisteredAction('product', 'create', product).data).not.toHaveProperty('workflowGroup');
+  });
+
   test('resolves scoped list paths from explicit scope and scopeID', () => {
     defineModules({
       name: 'workitem',

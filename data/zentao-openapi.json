@@ -2420,6 +2420,11 @@
                                         "description": "所属产品线",
                                         "format": "int32"
                                     },
+                                    "workflowGroup": {
+                                        "type": "integer",
+                                        "description": "产品流程 ID，站点要求选择流程时必填。调用 workflowgroup/productOptions 获取可选流程，传入选中项的 id。MCP 默认使用 zentao_workflowgroup（action=productOptions），底层接口为 GET /workflowgroups/product。",
+                                        "format": "int32"
+                                    },
                                     "type": {
                                         "type": "string",
                                         "description": "类型(normal 正常 | branch 多分支 | platform 多平台)"
@@ -69035,6 +69040,101 @@
                 ]
             }
         },
+        "\/workflowgroups\/product": {
+            "get": {
+                "tags": [
+                    "Workflowgroup"
+                ],
+                "summary": "获取产品流程列表",
+                "description": "按状态分页获取产品流程模板。",
+                "parameters": [
+                    {
+                        "name": "browseType",
+                        "in": "query",
+                        "description": "流程状态",
+                        "schema": {
+                            "type": "string",
+                            "enum": [
+                                "all",
+                                "normal",
+                                "pause"
+                            ],
+                            "default": "all"
+                        }
+                    },
+                    {
+                        "name": "orderBy",
+                        "in": "query",
+                        "description": "排序字段",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "recPerPage",
+                        "in": "query",
+                        "description": "每页数量",
+                        "schema": {
+                            "type": "integer",
+                            "default": 20
+                        }
+                    },
+                    {
+                        "name": "pageID",
+                        "in": "query",
+                        "description": "页码",
+                        "schema": {
+                            "type": "integer",
+                            "default": 1
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Success response",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": [
+                                        "status"
+                                    ],
+                                    "properties": {
+                                        "status": {
+                                            "type": "string"
+                                        },
+                                        "groups": {
+                                            "oneOf": [
+                                                {
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "$ref": "#\/components\/schemas\/ProductWorkflowGroup"
+                                                    }
+                                                },
+                                                {
+                                                    "type": "array",
+                                                    "items": {
+                                                        "$ref": "#\/components\/schemas\/ProductWorkflowGroup"
+                                                    }
+                                                }
+                                            ]
+                                        },
+                                        "pager": {
+                                            "$ref": "#\/components\/schemas\/Pager"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "TokenAuth": []
+                    }
+                ]
+            }
+        },
         "\/resourcecalendars": {
             "get": {
                 "tags": [
@@ -73955,6 +74055,48 @@
             }
         },
         "schemas": {
+            "ProductWorkflowGroup": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "oneOf": [
+                            {
+                                "type": "integer"
+                            },
+                            {
+                                "type": "string",
+                                "pattern": "^[0-9]+$"
+                            }
+                        ]
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "normal 表示启用"
+                    },
+                    "exclusive": {
+                        "oneOf": [
+                            {
+                                "type": "integer",
+                                "enum": [
+                                    0,
+                                    1
+                                ]
+                            },
+                            {
+                                "type": "string",
+                                "enum": [
+                                    "0",
+                                    "1"
+                                ]
+                            }
+                        ],
+                        "description": "0 表示非专属"
+                    }
+                }
+            },
             "Pager": {
                 "type": "object",
                 "properties": {

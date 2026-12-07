@@ -505,6 +505,7 @@
   "get /relations/{objectType}/{objectID}": {"resultObjectType": null,"name":"list","minVersion":["22.7","biz13.7","max8.7","ipd5.7"],"type":"list","resultType":"list","resultGetter":"relations"},
   "delete /relations/{relationID}": {"name":"unlink","minVersion":["22.7","biz13.7","max8.7","ipd5.7"],"description":"根据关系记录 ID 删除自定义关联关系。relationID 从查询关联对象接口返回的 relations[].relationID 字段获取，只有 relationType 为 custom 的自定义关系可以删除。"},
   "get /workflowgroups": {"name":"list","minVersion":["22.7","biz13.7","max8.7","ipd5.7"]},
+  "get /workflowgroups/product": {"name":"productOptions","minVersion":["22.7","biz13.7","max8.7","ipd5.7"],"type":"list","resultGetter":"groups","display":"获取创建产品可选的流程","description":"返回已启用且非专属的产品流程，每项包含 id 和 name。将选中项的整数 id 传给 product/create 的 workflowGroup。"},
   "get /resourcecalendars": {"resultObjectType": null,"name":"get","minVersion":["22.7","biz13.7","max8.7","ipd5.7"],"type":"get","resultType":"object","resultGetter":"resourceCalendars"},
   "post /projects/{projectID}/stories/link": {"module":"project","name":"linkStories","minVersion":["22.7","biz13.7","max8.7","ipd5.7"],"type":"action","resultType":"text"},
   "post /executions/{executionID}/stories/link": {"module":"execution","name":"linkStories","minVersion":["22.7","biz13.7","max8.7","ipd5.7"],"type":"action","resultType":"text"},

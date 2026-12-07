@@ -583,6 +583,11 @@ export const BUILTIN_MODULES = [
                                 "description": "所属产品线",
                                 "format": "int32"
                             },
+                            "workflowGroup": {
+                                "type": "integer",
+                                "description": "产品流程 ID，站点要求选择流程时必填。调用 workflowgroup/productOptions 获取可选流程，传入选中项的 id。MCP 默认使用 zentao_workflowgroup（action=productOptions），底层接口为 GET /workflowgroups/product。",
+                                "format": "int32"
+                            },
                             "type": {
                                 "type": "string",
                                 "description": "类型(normal 正常 | branch 多分支 | platform 多平台)"
@@ -15505,11 +15510,11 @@ export const BUILTIN_MODULES = [
         ],
     },
 
-    /* 项目流程模块 */
+    /* 流程模板模块 */
     {
         name: 'workflowgroup',
-        display: '项目流程',
-        description: '项目流程管理，支持获取项目流程列表',
+        display: '流程模板',
+        description: '流程模板管理，支持获取项目流程列表、获取产品流程列表',
         actions: [
             {
                 name: 'list',
@@ -15554,6 +15559,44 @@ export const BUILTIN_MODULES = [
                         description: '页码。',
                     },
                 ],
+            }, {
+                name: 'productOptions',
+                minVersion: ['22.7', 'biz13.7', 'max8.7', 'ipd5.7'],
+                display: '获取创建产品可选的流程',
+                type: 'list',
+                method: 'get',
+                path: '/workflowgroups/product',
+                resultType: 'list',
+                resultObjectType: 'workflowgroup',
+                pagerGetter: 'pager',
+                params: [
+                    {
+                        name: 'browseType',
+                        required: false,
+                        type: 'string',
+                        description: '流程状态',
+                    },
+                    {
+                        name: 'orderBy',
+                        required: false,
+                        type: 'string',
+                        description: '排序字段',
+                    },
+                    {
+                        name: 'recPerPage',
+                        required: false,
+                        type: 'number',
+                        description: '每页数量',
+                    },
+                    {
+                        name: 'pageID',
+                        required: false,
+                        type: 'number',
+                        description: '页码',
+                    },
+                ],
+                resultGetter: 'groups',
+                description: '返回已启用且非专属的产品流程，每项包含 id 和 name。将选中项的整数 id 传给 product/create 的 workflowGroup。',
             }
         ],
     },
@@ -16839,6 +16882,7 @@ export type BuiltinActionMeta = {
     };
     workflowgroup: {
         list: { resultType: 'list' };
+        productOptions: { resultType: 'list' };
     };
     resourcecalendar: {
         get: { resultType: 'object' };

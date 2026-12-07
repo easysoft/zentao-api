@@ -132,7 +132,7 @@ const TAG_DISPLAY: Record<string, string> = {
     baseline: '基线',
     change: '项目变更',
     relation: '对象关联',
-    workflowgroup: '项目流程',
+    workflowgroup: '流程模板',
     resourcecalendar: '人力资源日历',
     weekly: '项目周报',
     db: '数据库',
