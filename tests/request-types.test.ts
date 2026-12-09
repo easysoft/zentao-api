@@ -43,6 +43,9 @@ async function typedRequestExamples(): Promise<void> {
   await request('product/update', { id: 1, name: '产品 A', acl: 'open' });
   await request('bug/list', { productID: 1, status: 'active', page: 1 });
   await request('testcase/list', { scope: 'products', scopeID: 1 });
+  type ReviewAndTesttaskActions = 'story/submitReview' | 'story/review' | 'testtask/linkCase' | 'testtask/batchAssign';
+  expectTypeOf<ReviewAndTesttaskActions>().toMatchTypeOf<BuiltinRequestName>();
+  expectTypeOf<RequestResultFor<ReviewAndTesttaskActions>>().toEqualTypeOf<unknown>();
   const uploaded = await request('file/create', {
     file: '/tmp/report.txt',
     objectType: 'story',

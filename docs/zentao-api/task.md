@@ -337,6 +337,11 @@ Schema:
       "type": "string",
       "description": "任务描述 (HTML)"
     },
+    "execution": {
+      "type": "integer",
+      "format": "int32",
+      "description": "目标执行 ID。目标执行须与任务同项目，且当前用户可访问原执行和目标执行。"
+    },
     "parent": {
       "type": "integer",
       "description": "父任务",
@@ -384,6 +389,7 @@ const result = await request("task/update", {
   "module": 1,
   "story": 1,
   "desc": "<string>",
+  "execution": 1,
   "parent": 1
 });
 ```

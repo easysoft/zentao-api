@@ -10,6 +10,8 @@
 | `create` | 创建测试单 | `POST` | `/testtasks` |
 | `update` | 修改测试单 | `PUT` | `/testtasks/{testtaskID}` |
 | `delete` | 删除测试单 | `DELETE` | `/testtasks/{testtaskID}` |
+| `linkCase` | 测试单关联用例 | `POST` | `/testtasks/{testtaskID}/linkCase` |
+| `batchAssign` | 指派测试单用例执行人 | `POST` | `/testtasks/{testtaskID}/batchAssign` |
 
 ## 获取测试单列表，支持获取产品/项目/执行下的测试单
 
@@ -339,5 +341,197 @@ import { request } from 'zentao-api';
 
 const result = await request("testtask/delete", {
   "testtaskID": 1
+});
+```
+## 测试单关联用例
+
+按顺序配对用例 ID 和版本号。仅提交尚未关联的用例，重复关联会重建执行记录并重置指派人。
+
+- SDK 调用：`request("testtask/linkCase", params)`
+- HTTP：`POST /testtasks/{testtaskID}/linkCase`
+- 动作类型：`action`
+- 最低禅道版本：`22.2` / `biz13.2` / `max8.2` / `ipd5.2`
+
+### 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `testtaskID` | 测试单 ID |
+
+### 查询参数
+
+无查询参数。
+
+### 请求体
+
+请求体必填：是
+请求媒体类型：`application/json`
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "required": [
+    "case",
+    "version"
+  ],
+  "example": {
+    "case": [
+      42,
+      53
+    ],
+    "version": [
+      2,
+      1
+    ]
+  },
+  "properties": {
+    "case": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "待关联的用例 ID 数组"
+    },
+    "version": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "对应的用例版本号，长度和顺序须与 case 一致"
+    }
+  }
+}
+```
+
+示例:
+
+```json
+{
+  "case": [
+    42,
+    53
+  ],
+  "version": [
+    2,
+    1
+  ]
+}
+```
+
+### 返回值
+
+- 返回形态：`text`
+- 对象类型：无统一对象类型
+- 结果字段：`message`
+
+### SDK 示例
+
+```ts
+import { request } from 'zentao-api';
+
+const result = await request("testtask/linkCase", {
+  "testtaskID": 1,
+  "case": [
+    42,
+    53
+  ],
+  "version": [
+    2,
+    1
+  ]
+});
+```
+## 指派测试单用例执行人
+
+把本测试单中已关联的用例指派给指定账号，同一用例可以在不同测试单中分别指派。
+
+- SDK 调用：`request("testtask/batchAssign", params)`
+- HTTP：`POST /testtasks/{testtaskID}/batchAssign`
+- 动作类型：`action`
+- 最低禅道版本：`22.2` / `biz13.2` / `max8.2` / `ipd5.2`
+
+### 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `testtaskID` | 测试单 ID |
+
+### 查询参数
+
+无查询参数。
+
+### 请求体
+
+请求体必填：是
+请求媒体类型：`application/json`
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "required": [
+    "caseIdList",
+    "assignedTo"
+  ],
+  "example": {
+    "caseIdList": [
+      42
+    ],
+    "assignedTo": "lisi"
+  },
+  "properties": {
+    "caseIdList": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "description": "本测试单已关联的用例 ID 数组"
+    },
+    "assignedTo": {
+      "type": "string",
+      "minLength": 1,
+      "description": "执行人账号"
+    }
+  }
+}
+```
+
+示例:
+
+```json
+{
+  "caseIdList": [
+    42
+  ],
+  "assignedTo": "lisi"
+}
+```
+
+### 返回值
+
+- 返回形态：`text`
+- 对象类型：无统一对象类型
+- 结果字段：`message`
+
+### SDK 示例
+
+```ts
+import { request } from 'zentao-api';
+
+const result = await request("testtask/batchAssign", {
+  "testtaskID": 1,
+  "caseIdList": [
+    42
+  ],
+  "assignedTo": "lisi"
 });
 ```

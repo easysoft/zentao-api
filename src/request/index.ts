@@ -28,9 +28,10 @@ import { classifyWriteReceipt, readFileReceipt } from './write-outcome.js';
 
 type BuiltinActionName<M extends BuiltinModuleName> = Extract<keyof BuiltinActionMeta[M], string>;
 type BuiltinListRequestName = BuiltinModuleName;
+type BuiltinTextActionName = 'story/submitReview' | 'story/review' | 'testtask/linkCase' | 'testtask/batchAssign';
 type BuiltinNamedRequestName = {
   [M in BuiltinModuleName]: `${M}/${BuiltinActionName<M>}`;
-}[BuiltinModuleName] | 'my/profile' | 'file/get' | 'file/read' | 'setting/workHours';
+}[BuiltinModuleName] | BuiltinTextActionName | 'my/profile' | 'file/get' | 'file/read' | 'setting/workHours';
 type BuiltinIdRequestName = `${BuiltinModuleName}/${number}`;
 /** 内置模块支持的请求名：`module`、`module/action` 或 `module/123`。 */
 export type BuiltinRequestName = BuiltinListRequestName | BuiltinNamedRequestName | BuiltinIdRequestName;
@@ -45,7 +46,7 @@ type ActionMetaOf<Name extends BuiltinRequestName> =
     ? ActionNameOf<Name> extends infer A
       ? A extends keyof BuiltinActionMeta[M]
         ? BuiltinActionMeta[M][A]
-        : { resultType: 'object' }
+        : { resultType: Name extends BuiltinTextActionName ? 'text' : 'object' }
       : never
     : never;
 

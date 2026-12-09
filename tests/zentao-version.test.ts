@@ -8,6 +8,7 @@ import { resetModuleDefinitions } from '../src/modules/registry';
 import { parseZentaoVersion, supportsZentaoVersion, validateMinVersion } from '../src/misc/zentao-version';
 
 const oldVersions = ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'];
+const testtaskVersions = ['22.2', 'biz13.2', 'max8.2', 'ipd5.2'];
 const newVersions = ['22.5', 'biz13.5', 'max8.5', 'ipd5.5'];
 const latestVersions = ['22.7', 'biz13.7', 'max8.7', 'ipd5.7'];
 const version23 = ['23.0', 'biz14.0', 'max9.0', 'ipd6.0'];
@@ -104,10 +105,11 @@ describe('ZenTao versions and registry filtering', () => {
 
   test('assigns historical, db, knowledge and coder version cohorts including builtin overrides', () => {
     const actions = getModuleNames().flatMap(name => getModule(name)!.actions);
-    expect(actions).toHaveLength(366);
-    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(oldVersions))).toHaveLength(106);
+    expect(actions).toHaveLength(370);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(oldVersions))).toHaveLength(107);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(testtaskVersions))).toHaveLength(2);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(newVersions))).toHaveLength(124);
-    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(latestVersions))).toHaveLength(133);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(latestVersions))).toHaveLength(134);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(version23))).toHaveLength(3);
     expect(getModule('db')!.actions.every(action => JSON.stringify(action.minVersion)
       === JSON.stringify(latestVersions))).toBe(true);
@@ -138,12 +140,16 @@ describe('ZenTao versions and registry filtering', () => {
     expect(exportRegistry().story.actions.find(action => action.name === 'getGrades')!.minVersion).toEqual(newVersions);
   });
 
-  test('enforces settings, profile and file version boundaries without raising the upload minimum', async () => {
+  test('enforces builtin action version boundaries without raising the upload minimum', async () => {
     resetModuleDefinitions();
     const client = new ZentaoClient('http://zentao.invalid');
     const transport = spyOn(client, 'request').mockRejectedValue(new Error('Unexpected request'));
     try {
       for (const [module, action, minimums, previous] of [
+        ['story', 'submitReview', oldVersions, ['21.9', 'biz12.9', 'max7.9', 'ipd4.9']],
+        ['story', 'review', latestVersions, ['22.6', 'biz13.6', 'max8.6', 'ipd5.6']],
+        ['testtask', 'linkCase', testtaskVersions, ['22.1', 'biz13.1', 'max8.1', 'ipd5.1']],
+        ['testtask', 'batchAssign', testtaskVersions, ['22.1', 'biz13.1', 'max8.1', 'ipd5.1']],
         ['setting', 'workHours', version23, latestVersions],
         ['my', 'profile', version23, latestVersions],
         ['file', 'read', version23, latestVersions],

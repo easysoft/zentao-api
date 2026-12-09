@@ -336,6 +336,16 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     extendModuleAction(moduleName, actionName, { request: requestJSON });
   }
 
+  extendModuleAction('task', 'update', {
+    requestBody: {
+      schema: {
+        properties: {
+          execution: { type: 'integer', format: 'int32', description: '目标执行 ID。目标执行须与任务同项目，且当前用户可访问原执行和目标执行。' },
+        },
+      },
+    },
+  });
+
   // 产品描述是字符串；仅修正该字段，保留上游 OpenAPI 数据和其他请求体字段。
   for (const actionName of ['create', 'update']) {
     extendModuleAction('product', actionName, (action) => {
@@ -346,6 +356,97 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     });
   }
 
+  const testtaskMinVersion = ['22.2', 'biz13.2', 'max8.2', 'ipd5.2'];
+  const positiveIDArray = { type: 'array', minItems: 1, items: { type: 'integer', minimum: 1 } };
+  function readIDArray(field: string, value: unknown): number[] {
+    if (!Array.isArray(value) || !value.length) {
+      throw new ZentaoError('E_INVALID_PARAM', { param: field, value: 'expected a non-empty array' });
+    }
+    return Array.from(value, item => {
+      const id = positiveID(item);
+      if (!id) throw new ZentaoError('E_INVALID_PARAM', { param: field, value: String(item) });
+      return id;
+    });
+  }
+  defineModuleActions('testtask', [
+    {
+      name: 'linkCase',
+      display: '测试单关联用例',
+      description: '按顺序配对用例 ID 和版本号。仅提交尚未关联的用例，重复关联会重建执行记录并重置指派人。',
+      minVersion: testtaskMinVersion,
+      type: 'action',
+      method: 'post',
+      path: '/testtasks/{testtaskID}/linkCase',
+      pathParams: { testtaskID: '测试单 ID' },
+      resultType: 'text',
+      resultGetter: 'message',
+      requestBody: {
+        required: true,
+        mediaType: 'application/json',
+        schema: {
+          type: 'object',
+          required: ['case', 'version'],
+          example: { case: [42, 53], version: [2, 1] },
+          properties: {
+            case: { ...positiveIDArray, description: '待关联的用例 ID 数组' },
+            version: { ...positiveIDArray, description: '对应的用例版本号，长度和顺序须与 case 一致' },
+          },
+        },
+      },
+      beforeRequest: async ({ data }) => {
+        const cases = readIDArray('case', data?.case);
+        const versions = readIDArray('version', data?.version);
+        if (cases.length !== versions.length) {
+          throw new ZentaoError('E_INVALID_PARAM', { param: 'version', value: 'expected one version per case' });
+        }
+        return { data: { ...data, case: cases, version: versions } };
+      },
+      request: async info => {
+        const response = await requestJSON(info);
+        // linkCase returns its DAO errors in message with a success status, even after a partial write.
+        if (isRecord(response) && response.status === 'success' && (isRecord(response.message) || Array.isArray(response.message))) {
+          const write = getWriteAttempt(info);
+          if (write) write.outcome = 'unknown';
+          if (!info.options.raw) return { ...response, status: 'fail' };
+        }
+        return response;
+      },
+    },
+    {
+      name: 'batchAssign',
+      display: '指派测试单用例执行人',
+      description: '把本测试单中已关联的用例指派给指定账号，同一用例可以在不同测试单中分别指派。',
+      minVersion: testtaskMinVersion,
+      type: 'action',
+      method: 'post',
+      path: '/testtasks/{testtaskID}/batchAssign',
+      pathParams: { testtaskID: '测试单 ID' },
+      resultType: 'text',
+      resultGetter: 'message',
+      request: requestJSON,
+      requestBody: {
+        required: true,
+        mediaType: 'application/json',
+        schema: {
+          type: 'object',
+          required: ['caseIdList', 'assignedTo'],
+          example: { caseIdList: [42], assignedTo: 'lisi' },
+          properties: {
+            caseIdList: { ...positiveIDArray, description: '本测试单已关联的用例 ID 数组' },
+            assignedTo: { type: 'string', minLength: 1, description: '执行人账号' },
+          },
+        },
+      },
+      beforeRequest: async ({ data }) => {
+        const cases = readIDArray('caseIdList', data?.caseIdList);
+        if (typeof data?.assignedTo !== 'string' || !data.assignedTo.trim()) {
+          throw new ZentaoError('E_INVALID_PARAM', { param: 'assignedTo', value: String(data?.assignedTo) });
+        }
+        return { data: { ...data, caseIdList: cases } };
+      },
+    },
+  ]);
+
   // 创建执行时，需要添加产品字段
   extendModuleAction('execution', 'create', (action) => {
     const required = action.requestBody!.schema?.required;
@@ -354,6 +455,108 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     }
     return action;
   });
+
+  const reviewResults = [
+    { value: 'pass', label: '通过' }, { value: 'clarify', label: '有待明确' },
+    { value: 'reject', label: '拒绝首版需求' }, { value: 'revert', label: '撤销变更' },
+  ];
+  defineModuleActions('story', [
+    {
+      name: 'submitReview',
+      minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+      display: '提交研发需求评审',
+      description: '将需求交给指定评审人。重新送审会替换当前版本的评审记录。',
+      type: 'action',
+      method: 'put',
+      path: '/stories/{storyID}/submitReview',
+      pathParams: { storyID: '研发需求 ID' },
+      resultType: 'text',
+      resultGetter: 'message',
+      requestBody: {
+        required: true,
+        schema: {
+          type: 'object', required: ['reviewer'], example: { reviewer: ['lisi'] },
+          properties: {
+            reviewer: { type: 'array', minItems: 1, items: { type: 'string' }, description: '评审人账号列表' },
+          },
+        },
+      },
+      beforeRequest: async ({ data }) => {
+        const reviewers = data?.reviewer;
+        if (!Array.isArray(reviewers) || !reviewers.length || !reviewers.every(value => typeof value === 'string' && value.trim())) {
+          throw new ZentaoError('E_INVALID_PARAM', { param: 'reviewer', value: String(reviewers) });
+        }
+        return {};
+      },
+      request: requestJSON,
+    },
+    {
+      name: 'review',
+      minVersion: ['22.7', 'biz13.7', 'max8.7', 'ipd5.7'],
+      display: '评审研发需求',
+      description: '记录当前账号的评审结论。省略指派人、优先级或预计工时时，SDK 读取一次需求详情，保留缺省字段的现值。多人评审后可用 story/get 查询最终状态。',
+      type: 'action',
+      method: 'put',
+      path: '/stories/{storyID}/review',
+      pathParams: { storyID: '研发需求 ID' },
+      resultType: 'text',
+      requestBody: {
+        required: true,
+        schema: {
+          type: 'object', required: ['result'], example: { result: 'pass', comment: '验收标准已确认' },
+          properties: {
+            result: { type: 'string', description: '评审结论', options: reviewResults },
+            assignedTo: { type: 'string', description: '指派人账号' },
+            pri: { type: 'integer', description: '优先级' },
+            estimate: { type: 'number', description: '预计工时' },
+            reviewedDate: { type: 'string', description: '评审时间，默认使用客户端当前本地时间（YYYY-MM-DD HH:mm:ss）' },
+            closedReason: { type: 'string', description: '拒绝原因，result 为 reject 时必填' },
+            duplicateStory: { type: 'integer', description: '重复的需求 ID，closedReason 为 duplicate 时必填' },
+            comment: { type: 'string', description: '评审意见' },
+          },
+        },
+      },
+      beforeRequest: async ({ data }) => {
+        if (!reviewResults.some(option => option.value === data?.result)) {
+          throw new ZentaoError('E_INVALID_PARAM', { param: 'result', value: String(data?.result) });
+        }
+        if (data?.result === 'reject') {
+          if (!data.closedReason) throw new ZentaoError('E_MISSING_PARAM', { param: 'closedReason' });
+          if (data.closedReason === 'duplicate' && !positiveID(data.duplicateStory)) {
+            throw new ZentaoError('E_INVALID_PARAM', { param: 'duplicateStory', value: String(data.duplicateStory) });
+          }
+        }
+        return {};
+      },
+      request: async info => {
+        const { request: command, client, timeout, insecure, actionAssistant, options } = info;
+        const write = getWriteAttempt(info);
+        if (write) write.phase = 'preparing';
+        const data = { ...(info.body as Record<string, unknown>) };
+        const missing = ['assignedTo', 'pri', 'estimate'].filter(field => data[field] === undefined);
+        if (missing.length) {
+          const checkSession = data.uid === undefined ? undefined : client[captureFileSession]();
+          const response = await request('story/get', { id: command.id }, {
+            client, timeout, insecure, actionAssistant, throwOnFail: true,
+            forceRefreshConfig: options.forceRefreshConfig,
+            skipVersionCheckOnConfigError: options.skipVersionCheckOnConfigError,
+          });
+          checkSession?.();
+          const current = response.data;
+          if (!isRecord(current) || missing.some(field => current[field] == null)) {
+            throw new ZentaoError('E_API_FAILED', { message: 'Story details are missing required review fields.' });
+          }
+          for (const field of missing) data[field] = current[field];
+        }
+        if (data.reviewedDate === undefined) {
+          const now = new Date();
+          const localTime = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+          data.reviewedDate = localTime.toISOString().slice(0, 19).replace('T', ' ');
+        }
+        return requestJSON(trackWrite({ ...info, body: data }, write));
+      },
+    },
+  ]);
 
   // 修改 story/update 字段定义
   extendModuleAction('story', 'update', (action) => {

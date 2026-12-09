@@ -93,16 +93,53 @@ const result = await request('bug/resolve', {
 console.log(result.status);
 ```
 
-## 创建任务
+## 创建任务和修改所属执行
 
 ```ts
 const task = await request('task/create', {
-  execution: 1,
+  executionID: 1,
   name: '实现文档站',
   type: 'devel',
   assignedTo: 'dev1',
 });
 ```
+
+已有任务通过 `task/update` 的 `execution` 字段移到同一项目下的其他执行。当前账号需要有原执行和目标执行的访问权限。
+
+```ts
+await request('task/update', { taskID: 42, execution: 34 });
+```
+
+## 研发需求评审
+
+将草稿需求提交给评审人。评审人使用自己的账号提交结论。
+
+```ts
+await request('story/submitReview', { storyID: 17, reviewer: ['lisi'] });
+
+// reviewerClient 已使用评审人 lisi 的账号登录。
+await request('story/review', { storyID: 17, result: 'pass' }, { client: reviewerClient });
+```
+
+有待明确的需求用 `clarify`。拒绝首版需求时传 `result: 'reject'` 和 `closedReason`，原因为 `duplicate` 时再传目标需求 ID `duplicateStory`。撤销变更版本用 `revert`。多人评审时，每个账号提交自己的结论，可用 `story/get` 查看需求当前状态。
+
+省略 `assignedTo`、`pri` 或 `estimate` 时，SDK 会先读一次需求详情，保留缺省字段的当前值。显式传齐这三个字段时只发送评审请求。`reviewedDate` 默认为客户端当前本地时间，也可显式传入。
+
+## 测试单关联用例并指派执行人
+
+先把用例的指定版本关联到测试单，再按用例 ID 指派执行人。下例将用例 42 的第 2 版和用例 53 的第 1 版关联到测试单 17，并将用例 42 指派给 `lisi`。
+
+```ts
+await request('testtask/linkCase', {
+  testtaskID: 17, case: [42, 53], version: [2, 1],
+}, { throwOnFail: true });
+
+await request('testtask/batchAssign', {
+  testtaskID: 17, caseIdList: [42], assignedTo: 'lisi',
+});
+```
+
+关联时只提交尚未加入该测试单的用例，重复关联会重建执行记录并重置指派人。指派仅对当前测试单生效。用例自身的所属执行可在 `testcase/create` 时通过 `execution` 指定，已有用例的编辑接口不支持迁移所属执行。
 
 ## 在请求发送前调整请求数据
 

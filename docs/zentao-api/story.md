@@ -17,6 +17,8 @@
 | `activate` | 激活需求 | `PUT` | `/stories/{storyID}/activate` |
 | `change` | 变更需求 | `PUT` | `/stories/{storyID}/change` |
 | `close` | 关闭需求 | `PUT` | `/stories/{storyID}/close` |
+| `submitReview` | 提交研发需求评审 | `PUT` | `/stories/{storyID}/submitReview` |
+| `review` | 评审研发需求 | `PUT` | `/stories/{storyID}/review` |
 | `getGrades` | 获取需求层级选项 | `GET` | `/storygrades` |
 
 ## 获取需求列表，支持获取项目/产品/执行下的需求
@@ -765,6 +767,198 @@ const result = await request("story/close", {
   "storyID": 1,
   "closedReason": "<string>",
   "comment": "<string>"
+});
+```
+## 提交研发需求评审
+
+将需求交给指定评审人。重新送审会替换当前版本的评审记录。
+
+- SDK 调用：`request("story/submitReview", params)`
+- HTTP：`PUT /stories/{storyID}/submitReview`
+- 动作类型：`action`
+- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+
+### 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `storyID` | 研发需求 ID |
+
+### 查询参数
+
+无查询参数。
+
+### 请求体
+
+请求体必填：是
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "required": [
+    "reviewer"
+  ],
+  "example": {
+    "reviewer": [
+      "lisi"
+    ]
+  },
+  "properties": {
+    "reviewer": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string"
+      },
+      "description": "评审人账号列表"
+    }
+  }
+}
+```
+
+示例:
+
+```json
+{
+  "reviewer": [
+    "lisi"
+  ]
+}
+```
+
+### 返回值
+
+- 返回形态：`text`
+- 对象类型：无统一对象类型
+- 结果字段：`message`
+
+### SDK 示例
+
+```ts
+import { request } from 'zentao-api';
+
+const result = await request("story/submitReview", {
+  "storyID": 1,
+  "reviewer": [
+    "lisi"
+  ]
+});
+```
+## 评审研发需求
+
+记录当前账号的评审结论。省略指派人、优先级或预计工时时，SDK 读取一次需求详情，保留缺省字段的现值。多人评审后可用 story/get 查询最终状态。
+
+- SDK 调用：`request("story/review", params)`
+- HTTP：`PUT /stories/{storyID}/review`
+- 动作类型：`action`
+- 最低禅道版本：`22.7` / `biz13.7` / `max8.7` / `ipd5.7`
+
+### 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `storyID` | 研发需求 ID |
+
+### 查询参数
+
+无查询参数。
+
+### 请求体
+
+请求体必填：是
+
+Schema:
+
+```json
+{
+  "type": "object",
+  "required": [
+    "result"
+  ],
+  "example": {
+    "result": "pass",
+    "comment": "验收标准已确认"
+  },
+  "properties": {
+    "result": {
+      "type": "string",
+      "description": "评审结论",
+      "options": [
+        {
+          "value": "pass",
+          "label": "通过"
+        },
+        {
+          "value": "clarify",
+          "label": "有待明确"
+        },
+        {
+          "value": "reject",
+          "label": "拒绝首版需求"
+        },
+        {
+          "value": "revert",
+          "label": "撤销变更"
+        }
+      ]
+    },
+    "assignedTo": {
+      "type": "string",
+      "description": "指派人账号"
+    },
+    "pri": {
+      "type": "integer",
+      "description": "优先级"
+    },
+    "estimate": {
+      "type": "number",
+      "description": "预计工时"
+    },
+    "reviewedDate": {
+      "type": "string",
+      "description": "评审时间，默认使用客户端当前本地时间（YYYY-MM-DD HH:mm:ss）"
+    },
+    "closedReason": {
+      "type": "string",
+      "description": "拒绝原因，result 为 reject 时必填"
+    },
+    "duplicateStory": {
+      "type": "integer",
+      "description": "重复的需求 ID，closedReason 为 duplicate 时必填"
+    },
+    "comment": {
+      "type": "string",
+      "description": "评审意见"
+    }
+  }
+}
+```
+
+示例:
+
+```json
+{
+  "result": "pass",
+  "comment": "验收标准已确认"
+}
+```
+
+### 返回值
+
+- 返回形态：`text`
+- 对象类型：无统一对象类型
+
+### SDK 示例
+
+```ts
+import { request } from 'zentao-api';
+
+const result = await request("story/review", {
+  "storyID": 1,
+  "result": "pass",
+  "comment": "验收标准已确认"
 });
 ```
 ## 获取需求层级选项
