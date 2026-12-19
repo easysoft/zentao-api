@@ -41,6 +41,35 @@ export function findHtmlImages(html: string): HtmlImage[] {
   return images.sort((a, b) => a.startTag.startOffset - b.startTag.startOffset);
 }
 
+/** @internal Index editor links by snapshot sourceId, independent of HTML tag order. */
+export function documentImageUrls(html: string): Map<string, string> {
+  const images = new Map<string, string>();
+  for (const { src } of findHtmlImages(html)) {
+    try {
+      const url = new URL(src, 'https://zentao.invalid/');
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) continue;
+      const { pathname, searchParams: query } = url;
+      const path = /\/file-ajaxQuery-([^-]+)-doc-\d+-[^-]*-editor\.html$/i.exec(pathname);
+      const queryRoute = (pathname.endsWith('/') || pathname.endsWith('/index.php'))
+        && (query.get('m') ?? query.get('module')) === 'file'
+        && (query.get('f') ?? query.get('method'))?.toLowerCase() === 'ajaxquery'
+        && query.get('objectType') === 'doc' && query.get('extra') === 'editor';
+      const fileID = path ? decodeURIComponent(path[1]) : queryRoute && query.get('fileID');
+      if (fileID) {
+        // The editor encodes "g-" + sourceId in fileID. Keep the entire URL, including its optional #g fragment.
+        const key = atob(fileID);
+        if (key.startsWith('g-')) images.set(key.slice(2), src);
+      } else {
+        const file = parseFileRoute(src, url.origin, 'imageSrc');
+        if (file) images.set(`file:${file.fileID}`, src);
+      }
+    } catch {
+      // One malformed URL or Base64 value must not discard the rest of the document.
+    }
+  }
+  return images;
+}
+
 /**
  * 按富文本 HTML 中 `<img>` 的出现顺序提取禅道图片引用，保留重复项。
  *

@@ -23,6 +23,9 @@ JSON 编码。
 
 ## 资源和文档链接
 
+`doc/get` 转换正文时，按图片块的 `sourceId` 匹配文档 HTML 中的 `file-ajaxQuery` 或
+`file-read` 链接。只取 `content` 也会保留这些链接。转换时无需请求附件，图片说明沿用块中的 `caption`。
+
 标准图片和附件通常只有 `sourceId`。直接调用转换器时，可通过 `resolveAssetUrl` 补齐：
 
 ```ts

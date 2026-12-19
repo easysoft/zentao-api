@@ -1,6 +1,7 @@
 import { extendModuleAction, defineModules, defineModuleActions } from './define.js';
 import { extractResult } from './resolve.js';
 import { snapshotToMarkdown } from '../utils/doc-helper/markdown.js';
+import { documentImageUrls } from '../utils/html.js';
 import { isRecord } from '../utils/object.js';
 import type { request as moduleRequest } from '../request/index.js';
 import { classifyWriteReceipt, positiveID } from '../request/write-outcome.js';
@@ -833,8 +834,15 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
           result.rawContent = originalContent;
         }
         if (wantsContent && result.contentType === 'doc') {
-          const markdown = snapshotToMarkdown(originalContent as string);
-          result.content = markdown;
+          const html = result.html;
+          let images: Map<string, string> | undefined;
+          result.content = snapshotToMarkdown(originalContent as string, {
+            resolveAssetUrl(sourceId, _block, kind) {
+              if (kind !== 'image' || typeof html !== 'string') return;
+              images ??= documentImageUrls(html);
+              return images.get(sourceId);
+            },
+          });
         }
       } catch {
         // HTML、纯文本和无法识别的快照保持服务端原始字段不变。

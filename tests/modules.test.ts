@@ -1131,6 +1131,55 @@ describe('high-level request', () => {
     }
   });
 
+  test('matches document images to their original URLs by sourceId before picking Markdown content', async () => {
+    const first = 'image_A-1=';
+    const second = 'image_B-2=';
+    const path = `/zentao/file-ajaxQuery-${btoa('g-' + first)}-doc-7-${btoa(first)}-editor.html#g=${btoa(first)}`;
+    const query = `/zentao/index.php?m=file&f=ajaxQuery&fileID=${encodeURIComponent(btoa('g-' + second))}&objectType=doc&objectID=7&extra=editor`;
+    const html = `<div><img src="${query.replaceAll('&', '&amp;')}"><img src="/unrelated.png"><img src="${path}"></div>`;
+    const image = (sourceId: string, caption = '') => ({ flavour: 'affine:image', props: { sourceId, caption } });
+    const content = JSON.stringify([
+      image(first, 'First'),
+      { flavour: 'affine:paragraph', props: { text: 'Between' } },
+      image(second), image(first),
+    ]);
+    const doc = { id: 7, contentType: 'doc', content, html };
+    const calls: string[] = [];
+    const server = createMockServer(req => {
+      calls.push(new URL(req.url).pathname);
+      return Response.json({ status: 'success', doc });
+    });
+    try {
+      const client = new ZentaoClient(server.url.href);
+      const markdown = `![First](${path})\n\nBetween\n\n![](${query})\n\n![](${path})\n`;
+      const result = await request('doc/get', { docID: 7 }, { client });
+      expect(result.data).toEqual({ ...doc, content: markdown, rawContent: content });
+      expect((await request('doc/7', {}, { client, pick: ['content'] })).data).toEqual({ content: markdown });
+      expect(await request('doc/7', {}, { client, raw: true })).toEqual({ status: 'success', doc });
+      expect(calls).toEqual(Array(3).fill('/api.php/v2/doc/docs/7'));
+    } finally {
+      server.stop();
+    }
+  });
+
+  test('ignores malformed and unrelated image sources without losing valid images or text', async () => {
+    const path = '/file-read-42.png';
+    const content = JSON.stringify([
+      { flavour: 'affine:image', props: { sourceId: 'unresolved' } },
+      { flavour: 'affine:image', props: { sourceId: 'file:42' } },
+      { flavour: 'affine:paragraph', props: { text: 'Still here' } },
+    ]);
+    const html = `<img src="/file-ajaxQuery-%%-doc-8--editor.html#g=%%"><img src="javascript:evil#g=${btoa('unresolved')}"><img src="${path}">`;
+    const server = createMockServer(() => Response.json({ doc: { id: 8, contentType: 'doc', content, html } }));
+    try {
+      const client = new ZentaoClient(server.url.href);
+      const result = await request('doc/8', {}, { client, pick: ['content'] });
+      expect(result.data).toEqual({ content: `![](${path})\n\nStill here\n` });
+    } finally {
+      server.stop();
+    }
+  });
+
   test('leaves non-snapshot document content and existing raw content unchanged', async () => {
     const server = createMockServer(() =>
       Response.json({
