@@ -10,7 +10,7 @@
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `options` | [`FileBindingOptions`](../type-aliases/FileBindingOptions.md) | 可传已知版本或客户端。默认使用全局版本，缺省时读取客户端的站点配置。 |
+| `options?` | [`FileBindingOptions`](../type-aliases/FileBindingOptions.md) | 可传已知版本或客户端。默认使用全局版本，缺省时读取客户端的站点配置。 |
 
 ## Returns
 

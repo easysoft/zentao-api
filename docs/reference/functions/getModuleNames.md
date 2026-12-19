@@ -12,7 +12,7 @@
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `options` | [`ModuleQueryOptions`](../interfaces/ModuleQueryOptions.md) | 可选版本过滤，仅保留含有支持动作的模块。 |
+| `options?` | [`ModuleQueryOptions`](../interfaces/ModuleQueryOptions.md) | 可选版本过滤，仅保留含有支持动作的模块。 |
 
 ## Returns
 

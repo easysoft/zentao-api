@@ -12,7 +12,7 @@
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `source` | `string` \| `number` \| [`ParsedFileUrl`](../interfaces/ParsedFileUrl.md) | 附件 URL、[parseFileUrl](parseFileUrl.md) 的解析结果或数字 ID。带域名的 URL 按客户端站点和安装目录匹配。解析结果和 ID 均指当前站点。 |
-| `options` | `Pick`\<[`RequestOptions`](../interfaces/RequestOptions.md), `"client"` \| `"timeout"` \| `"insecure"` \| `"actionAssistant"`\> | 客户端和传输选项，省略时使用 SDK 默认值。 |
+| `options?` | `Pick`\<[`RequestOptions`](../interfaces/RequestOptions.md), `"client"` \| `"timeout"` \| `"insecure"` \| `"actionAssistant"`\> | 客户端和传输选项，省略时使用 SDK 默认值。 |
 
 ## Returns
 

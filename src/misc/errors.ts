@@ -86,7 +86,7 @@ export class ZentaoError extends Error {
    *
    * @param code - 错误码，必须是 {@link ERRORS} 中已声明的 key。
    * @param replacements - 可选的占位符替换值；遍历后会把 `{key}` 替换为字符串化的值。
-   * @param details - 可选的附加上下文（HTTP 响应详情、原始异常等），保存到 {@link details}。
+   * @param details - 可选的附加上下文（HTTP 响应详情、原始异常等），保存到 {@link ZentaoError.details | details}。
    */
   constructor(code: ErrorCode, replacements?: Record<string, string | number>, details?: unknown) {
     let message: string = ERRORS[code];

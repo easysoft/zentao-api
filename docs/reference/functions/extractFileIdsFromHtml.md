@@ -2,7 +2,7 @@
 
 # Function: extractFileIdsFromHtml()
 
-> **extractFileIdsFromHtml**(`html`, `siteUrl`): \[`string`, `number`\][]
+> **extractFileIdsFromHtml**(`html`, `siteUrl`): \[`imgSrc`: `string`, `zentaoFileID`: `number`\][]
 
 按富文本 HTML 中 `<img>` 的出现顺序提取禅道图片引用，保留重复项。
 
@@ -15,6 +15,6 @@
 
 ## Returns
 
-\[`string`, `number`\][]
+\[`imgSrc`: `string`, `zentaoFileID`: `number`\][]
 
 每项为 `[imgSrc, zentaoFileID]`。src 使用 HTML 实体解码后的属性值，保留相对路径。没有匹配图片时返回空数组。

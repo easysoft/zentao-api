@@ -75,14 +75,14 @@
 
 | Type Parameter | Description |
 | ------ | ------ |
-| `T` | 期望的响应体类型。 |
+| <a id="type-parameter-t"></a> `T` | 期望的响应体类型。 |
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `path` | `string` | 相对 [baseUrl](#property-baseurl) 的路径。 |
-| `options` | `Omit`\<[`ClientRequestOptions`](../interfaces/ClientRequestOptions.md), `"method"` \| `"body"` \| `"bodyType"`\> | - |
+| `options?` | `Omit`\<[`ClientRequestOptions`](../interfaces/ClientRequestOptions.md), `"method"` \| `"body"` \| `"bodyType"`\> | - |
 
 #### Returns
 
@@ -133,14 +133,14 @@
 
 | Type Parameter | Description |
 | ------ | ------ |
-| `T` | 期望的响应体类型；调用方负责类型收窄，SDK 不做运行时校验。 |
+| <a id="type-parameter-t-1"></a> `T` | 期望的响应体类型；调用方负责类型收窄，SDK 不做运行时校验。 |
 
 #### Parameters
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `path` | `string` | 相对 [baseUrl](#property-baseurl) 的路径。 |
-| `options` | `Omit`\<[`ClientRequestOptions`](../interfaces/ClientRequestOptions.md), `"method"` \| `"body"` \| `"bodyType"`\> | - |
+| `options?` | `Omit`\<[`ClientRequestOptions`](../interfaces/ClientRequestOptions.md), `"method"` \| `"body"` \| `"bodyType"`\> | - |
 
 #### Returns
 
@@ -172,7 +172,7 @@
 
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
-| `options` | [`GetZentaoConfigOptions`](../interfaces/GetZentaoConfigOptions.md) | 缓存、超时、TLS 与取消选项。 |
+| `options?` | [`GetZentaoConfigOptions`](../interfaces/GetZentaoConfigOptions.md) | 缓存、超时、TLS 与取消选项。 |
 
 #### Returns
 
@@ -231,7 +231,7 @@
 
 | Type Parameter | Description |
 | ------ | ------ |
-| `T` | 期望的响应体类型。 |
+| <a id="type-parameter-t-2"></a> `T` | 期望的响应体类型。 |
 
 #### Parameters
 
@@ -239,7 +239,7 @@
 | ------ | ------ | ------ |
 | `path` | `string` | 相对 [baseUrl](#property-baseurl) 的路径。 |
 | `body` | `unknown` | JSON 请求体，传入对象/数组将被 `JSON.stringify`。 |
-| `options` | `Omit`\<[`ClientRequestOptions`](../interfaces/ClientRequestOptions.md), `"method"`\> | - |
+| `options?` | `Omit`\<[`ClientRequestOptions`](../interfaces/ClientRequestOptions.md), `"method"`\> | - |
 
 #### Returns
 
@@ -263,7 +263,7 @@
 
 | Type Parameter | Description |
 | ------ | ------ |
-| `T` | 期望的响应体类型。 |
+| <a id="type-parameter-t-3"></a> `T` | 期望的响应体类型。 |
 
 #### Parameters
 
@@ -271,7 +271,7 @@
 | ------ | ------ | ------ |
 | `path` | `string` | 相对 [baseUrl](#property-baseurl) 的路径。 |
 | `body` | `unknown` | JSON 请求体。 |
-| `options` | `Omit`\<[`ClientRequestOptions`](../interfaces/ClientRequestOptions.md), `"method"`\> | - |
+| `options?` | `Omit`\<[`ClientRequestOptions`](../interfaces/ClientRequestOptions.md), `"method"`\> | - |
 
 #### Returns
 
@@ -411,7 +411,7 @@
 
 | Type Parameter | Default type |
 | ------ | ------ |
-| `T` | `unknown` |
+| <a id="type-parameter-t-4"></a> `T` | `unknown` |
 
 ##### Parameters
 

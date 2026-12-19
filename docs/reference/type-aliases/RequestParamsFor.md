@@ -10,4 +10,4 @@
 
 | Type Parameter |
 | ------ |
-| `Name` *extends* [`BuiltinRequestName`](BuiltinRequestName.md) |
+| <a id="type-parameter-name"></a> `Name` *extends* [`BuiltinRequestName`](BuiltinRequestName.md) |

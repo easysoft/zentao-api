@@ -11,15 +11,15 @@
 
 | Type Parameter | Default type | Description |
 | ------ | ------ | ------ |
-| `Row` | [`DataRecord`](../type-aliases/DataRecord.md) | 每条记录的类型。 |
+| <a id="type-parameter-row"></a> `Row` | [`DataRecord`](../type-aliases/DataRecord.md) | 每条记录的类型。 |
 
 ## Parameters
 
 | Parameter | Type |
 | ------ | ------ |
 | `name` | `string` |
-| `params` | `Record`\<`string`, `unknown`\> |
-| `options` | `Omit`\<[`RequestOptions`](../interfaces/RequestOptions.md), `"raw"` \| `"throwOnFail"`\> |
+| `params?` | `Record`\<`string`, `unknown`\> |
+| `options?` | `Omit`\<[`RequestOptions`](../interfaces/RequestOptions.md), `"raw"` \| `"throwOnFail"`\> |
 
 ## Returns
 

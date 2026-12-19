@@ -6,7 +6,8 @@
 
 ## Extends
 
-- [`ProcessListOptions`](ProcessListOptions.md).[`FileHandlingOptions`](FileHandlingOptions.md)
+- [`ProcessListOptions`](ProcessListOptions.md)
+- [`FileHandlingOptions`](FileHandlingOptions.md)
 
 ## Properties
 

@@ -14,7 +14,7 @@
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `moduleName` | `string` | 模块名。 |
-| `options` | [`ModuleQueryOptions`](../interfaces/ModuleQueryOptions.md) | 可选版本过滤；不传时保留完整注册表引用，传入时返回冻结的过滤视图。 |
+| `options?` | [`ModuleQueryOptions`](../interfaces/ModuleQueryOptions.md) | 可选版本过滤；不传时保留完整注册表引用，传入时返回冻结的过滤视图。 |
 
 ## Returns
 

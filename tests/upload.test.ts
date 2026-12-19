@@ -238,7 +238,6 @@ describe('high-level file uploads', () => {
 
   test('accepts in-memory data with an explicit filename and content type', async () => {
     let receivedFilename = '';
-    let receivedFileType = '';
     let receivedContent = '';
     let receivedRawBody = '';
     const server = createMockServer(async (req) => {
@@ -247,7 +246,6 @@ describe('high-level file uploads', () => {
       const file = form.get('file');
       if (file && typeof file !== 'string') {
         receivedFilename = file.name;
-        receivedFileType = file.type;
         receivedContent = await file.text();
       }
       return Response.json({ status: 'success', data: { id: 43 } });
@@ -266,9 +264,7 @@ describe('high-level file uploads', () => {
       }, { client });
 
       expect(receivedFilename).toBe('memory.data');
-      // Bun 的 multipart 解析器会清空未知 MIME 的 File.type；原始 part header 才是发送事实。
-      expect(receivedFileType).toBe('');
-      expect(receivedRawBody).toContain('Content-Type: application/x-zentao-test');
+      expect(receivedRawBody).toContain('\r\nContent-Type: application/x-zentao-test\r\n');
       expect(receivedContent).toBe('memory upload');
     } finally {
       server.stop();

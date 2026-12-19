@@ -60,7 +60,7 @@
 
 | Type Parameter |
 | ------ |
-| `Name` *extends* [`BuiltinRequestName`](../type-aliases/BuiltinRequestName.md) |
+| <a id="type-parameter-name"></a> `Name` *extends* [`BuiltinRequestName`](../type-aliases/BuiltinRequestName.md) |
 
 ### Parameters
 
@@ -102,7 +102,7 @@
 
 | Type Parameter | Default type | Description |
 | ------ | ------ | ------ |
-| `T` | `unknown` | 归一化响应中期望的 `data` 字段类型；不传时为 `unknown`，调用方需要自行收窄。 |
+| <a id="type-parameter-t"></a> `T` | `unknown` | 归一化响应中期望的 `data` 字段类型；不传时为 `unknown`，调用方需要自行收窄。 |
 
 ### Parameters
 

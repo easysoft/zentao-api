@@ -20,8 +20,8 @@ SDK 已知错误码到默认消息的映射表。
 | <a id="property-e_file_session_changed"></a> `E_FILE_SESSION_CHANGED` | `"The client login changed during the image upload batch."` | `'The client login changed during the image upload batch.'` |
 | <a id="property-e_file_upload_failed"></a> `E_FILE_UPLOAD_FAILED` | `"The file upload response does not contain a valid file ID."` | `'The file upload response does not contain a valid file ID.'` |
 | <a id="property-e_http_error"></a> `E_HTTP_ERROR` | `"HTTP request failed: {status} {statusText}"` | `'HTTP request failed: {status} {statusText}'` |
-| <a id="property-e_indeterminate_action_method"></a> `E_INDETERMINATE_ACTION_METHOD` | "Cannot infer HTTP method for action \"\{action\}\" from type \"\{type\}\"; specify \"method\" explicitly." | `'Cannot infer HTTP method for action "{action}" from type "{type}"; specify "method" explicitly.'` |
-| <a id="property-e_indeterminate_action_result_type"></a> `E_INDETERMINATE_ACTION_RESULT_TYPE` | "Cannot infer result type for action \"\{action\}\" from type \"\{type\}\"; specify \"resultType\" explicitly." | `'Cannot infer result type for action "{action}" from type "{type}"; specify "resultType" explicitly.'` |
+| <a id="property-e_indeterminate_action_method"></a> `E_INDETERMINATE_ACTION_METHOD` | "Cannot infer HTTP method for action \\"\{action\}\\" from type \\"\{type\}\\"; specify \\"method\\" explicitly." | `'Cannot infer HTTP method for action "{action}" from type "{type}"; specify "method" explicitly.'` |
+| <a id="property-e_indeterminate_action_result_type"></a> `E_INDETERMINATE_ACTION_RESULT_TYPE` | "Cannot infer result type for action \\"\{action\}\\" from type \\"\{type\}\\"; specify \\"resultType\\" explicitly." | `'Cannot infer result type for action "{action}" from type "{type}"; specify "resultType" explicitly.'` |
 | <a id="property-e_insecure_browser"></a> `E_INSECURE_BROWSER` | `"The insecure option is only supported in Node.js runtimes."` | `'The insecure option is only supported in Node.js runtimes.'` |
 | <a id="property-e_invalid_action"></a> `E_INVALID_ACTION` | `"Unknown action: {module}-{action}"` | `'Unknown action: {module}-{action}'` |
 | <a id="property-e_invalid_action_definition"></a> `E_INVALID_ACTION_DEFINITION` | `"Invalid module action definition."` | `'Invalid module action definition.'` |
@@ -30,7 +30,7 @@ SDK 已知错误码到默认消息的映射表。
 | <a id="property-e_invalid_module_definition"></a> `E_INVALID_MODULE_DEFINITION` | `"Invalid module definition."` | `'Invalid module definition.'` |
 | <a id="property-e_invalid_param"></a> `E_INVALID_PARAM` | `"Invalid value for parameter {param}: {value}"` | `'Invalid value for parameter {param}: {value}'` |
 | <a id="property-e_invalid_profile"></a> `E_INVALID_PROFILE` | `"Invalid ZenTao profile."` | `'Invalid ZenTao profile.'` |
-| <a id="property-e_invalid_request_name"></a> `E_INVALID_REQUEST_NAME` | "Request name must use the form \"moduleName\", \"moduleName/methodName\", or \"moduleName/\<objectID\>\"." | `'Request name must use the form "moduleName", "moduleName/methodName", or "moduleName/<objectID>".'` |
+| <a id="property-e_invalid_request_name"></a> `E_INVALID_REQUEST_NAME` | "Request name must use the form \\"moduleName\\", \\"moduleName/methodName\\", or \\"moduleName/\<objectID\>\\"." | `'Request name must use the form "moduleName", "moduleName/methodName", or "moduleName/<objectID>".'` |
 | <a id="property-e_invalid_upload_source"></a> `E_INVALID_UPLOAD_SOURCE` | `"Invalid upload source for field: {field}"` | `'Invalid upload source for field: {field}'` |
 | <a id="property-e_invalid_zentao_config"></a> `E_INVALID_ZENTAO_CONFIG` | `"ZenTao configuration must be an object with a non-empty version."` | `'ZenTao configuration must be an object with a non-empty version.'` |
 | <a id="property-e_invalid_zentao_version"></a> `E_INVALID_ZENTAO_VERSION` | `"Invalid ZenTao version: {version}"` | `'Invalid ZenTao version: {version}'` |

@@ -18,7 +18,7 @@
 | Parameter | Type | Description |
 | ------ | ------ | ------ |
 | `input` | [`ModuleDefinition`](../interfaces/ModuleDefinition.md) \| [`ModuleDefinition`](../interfaces/ModuleDefinition.md)[] | 单个或一组模块定义。 |
-| `options` | [`DefineModulesOptions`](../interfaces/DefineModulesOptions.md) | 写入策略，参见 [DefineModulesOptions](../interfaces/DefineModulesOptions.md)。 |
+| `options?` | [`DefineModulesOptions`](../interfaces/DefineModulesOptions.md) | 写入策略，参见 [DefineModulesOptions](../interfaces/DefineModulesOptions.md)。 |
 
 ## Returns
 
