@@ -60,6 +60,37 @@ describe('registry generator scoped-list merge', () => {
   });
 });
 
+test('registry --check shows small diffs and leaves stale output untouched', () => {
+  const root = mkdtempSync(join(tmpdir(), 'zentao-registry-check-'));
+  try {
+    copyGenerator(root);
+    mkdirSync(join(root, 'data'));
+    writeFileSync(join(root, 'data/zentao-openapi.json'), JSON.stringify({ tags: [], paths: {} }));
+    writeFileSync(join(root, 'scripts/zentao-api-map.json'), '{}');
+    const run = (...args: string[]) =>
+      spawnSync(process.execPath, [join(root, 'scripts/update-registry.ts'), ...args], { encoding: 'utf8' });
+    const generated = run();
+    expect(generated.status, generated.stdout + generated.stderr).toBe(0);
+    const output = join(root, 'src/modules/generated.ts');
+    const original = readFileSync(output, 'utf8');
+    for (const lines of [1, 101]) {
+      const stale = '// stale\n'.repeat(lines) + original;
+      writeFileSync(output, stale);
+      const result = run('--check');
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('Generated module registry is out of date.');
+      expect(result.stderr).toContain('Run: bun run scripts/update-registry.ts');
+      if (lines === 1) {
+        expect(result.stderr).toContain('--- src/modules/generated.ts');
+        expect(result.stderr).toContain('-// stale');
+      } else {
+        expect(result.stderr).not.toContain('// stale');
+      }
+      expect(readFileSync(output, 'utf8')).toBe(stale);
+    }
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
 test('generates object types and rejects inconsistent or invalid scoped metadata without rewriting output', async () => {
   const root = mkdtempSync(join(tmpdir(), 'zentao-registry-object-types-'));
   try {

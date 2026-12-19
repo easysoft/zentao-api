@@ -297,7 +297,17 @@ const bytes = await client.request('/files/42/read', {
 });
 ```
 
-大文件需要流式读取时，使用 `responseType: 'response'` 并消费返回的 `response.body`。
+下载大文件时，使用 `responseType: 'response'` 读取响应流。在 Bun 1.5 中，可以把 `response.body` 直接交给 `Bun.write()`，边下载边写入磁盘。保留 `stream: 0` 获取原始字节。超时覆盖整个下载过程，可按文件大小和网速调整。
+
+```ts
+const response = await client.request('/files/42/read', {
+  query: { stream: 0 },
+  responseType: 'response',
+  timeout: 120_000,
+});
+if (!response.body) throw new Error('附件响应缺少正文');
+await Bun.write('./attachment.zip', response.body);
+```
 
 ## 用 Markdown 写入富文本
 

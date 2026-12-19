@@ -17,20 +17,24 @@ describe('package exports', () => {
     };
 
     expect(packageJson.scripts).toEqual(expect.objectContaining({
-      check: expect.stringContaining('typecheck:tests'),
       'registry:audit': 'bun run .agents/skills/update-openapi-registry/scripts/audit-generated-registry.ts',
       'registry:check': 'bun run scripts/update-registry.ts --check',
       'smoke:browser': 'bun run scripts/smoke-browser-bundler.ts',
       'smoke:node': 'node scripts/smoke-node.mjs',
       'smoke:package': 'bun run scripts/smoke-package.ts',
-      'test:coverage': 'bun test --coverage',
-      'typecheck:tests': 'tsc -p tsconfig.test.json --noEmit',
+      test: 'bun test --parallel=4',
+      'test:coverage': 'bun test --coverage --parallel=4',
+      typecheck: 'bun check --no-script -p tsconfig.json',
+      'typecheck:tests': 'bun check --no-script -p tsconfig.test.json',
     }));
-    expect(packageJson.scripts.check).toContain('registry:check');
-    expect(packageJson.scripts.check).toContain('registry:audit');
-    expect(packageJson.scripts.check).toContain('smoke:node');
-    expect(packageJson.scripts.check).toContain('smoke:browser');
-    expect(packageJson.scripts.check).toContain('smoke:package');
+    expect(packageJson.scripts.check.split(' && ')).toEqual([
+      'bun run test:coverage',
+      'bun run typecheck',
+      'bun run typecheck:tests',
+      'bun run --parallel registry:check registry:audit',
+      'bun run build',
+      'bun run --parallel architecture:check smoke:node smoke:browser smoke:package',
+    ]);
     expect(packageJson.scripts.prepublishOnly).toBe('bun run check');
   });
 

@@ -482,15 +482,19 @@ extendModuleAction('task', 'list', {
 
 ## 开发与贡献
 
-本仓库只使用 [Bun](https://bun.sh) 管理开发依赖，请勿使用 npm、pnpm 或 yarn 安装仓库依赖，以免生成额外 lockfile。
+本仓库使用 [Bun](https://bun.sh) 1.5 开发和验证。请只用 Bun 安装依赖，以免生成额外 lockfile。
 
 ```sh
 bun install
-bun test                  # 单元测试
+bun run test              # 单元测试，最多同时运行 4 个测试文件
 bun run test:real         # 真实禅道环境集成测试
+bun run typecheck         # 检查 SDK 源码类型
+bun run typecheck:tests   # 同时检查测试和脚本的类型
 bun run docs:dev          # 生成并预览文档站
 bun run check             # 完整 CI：测试、类型检查、注册表、构建、冒烟测试
 ```
+
+单独运行一个测试文件可用 `bun test tests/client.test.ts`。类型检查使用 `bun check --no-script`，避免触发同名的 `check` 脚本。正式构建仍由 `tsc` 输出 JavaScript 和类型声明。
 
 `bun run test:real` 会依次读取 `.env.local` 和 `env.local`，已有环境变量优先，需要配置 `ZENTAO_URL`（或 `ZENTAO_BASE_URL`），以及 `ZENTAO_TOKEN` 或 `ZENTAO_ACCOUNT` / `ZENTAO_PASSWORD`。配置文件已被 Git 忽略，日志不输出密码或 Token。使用 `bun run test:real -- --keep-test-data` 可保留测试创建的数据，供排查失败场景。
 

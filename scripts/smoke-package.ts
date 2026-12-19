@@ -81,20 +81,18 @@ assert(browserSubpathApi.VERSION === api.VERSION, 'Package ./browser VERSION doe
 const packDir = mkdtempSync(join(tmpdir(), 'zentao-api-package-smoke-'));
 let packedFiles: Set<string>;
 try {
-  const archive = join(packDir, 'package.tgz');
+  const archivePath = join(packDir, 'package.tgz');
   const pack = Bun.spawnSync({
-    cmd: ['bun', 'pm', 'pack', '--filename', archive, '--ignore-scripts', '--quiet'],
+    cmd: ['bun', 'pm', 'pack', '--filename', archivePath, '--ignore-scripts', '--quiet'],
     cwd: root,
   });
   assert(pack.exitCode === 0, `Bun package creation failed: ${new TextDecoder().decode(pack.stderr)}`);
-  const listing = Bun.spawnSync(['tar', '-tzf', archive]);
-  assert(listing.exitCode === 0, `Cannot inspect package: ${new TextDecoder().decode(listing.stderr)}`);
-  packedFiles = new Set(new TextDecoder().decode(listing.stdout).trim().split('\n')
-    .filter(file => !file.endsWith('/')).map(file => file.replace(/^package\//, '')));
+  const archive = new Bun.Archive(Bun.file(archivePath));
+  const files = await archive.files();
+  packedFiles = new Set(Array.from(files.keys(), file => file.replace(/^package\//, '')));
 
   // Self-import the packed subpath outside the repo, with no installed HTML parser or SDK dependencies.
-  const unpack = Bun.spawnSync(['tar', '-xzf', archive, '-C', packDir]);
-  assert(unpack.exitCode === 0, `Cannot extract package: ${new TextDecoder().decode(unpack.stderr)}`);
+  await archive.extract(packDir);
   const entry = join(packDir, 'package', 'url-smoke.mjs');
   writeFileSync(entry, [
     "import { extractFileIdFromUrl, parseFileUrl } from 'zentao-api/url';",

@@ -19,6 +19,7 @@ import type { ModuleActionMethod, ModuleActionResultObjectType, ModuleActionResu
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, '..');
+const GENERATED_PATH = 'src/modules/generated.ts';
 
 // ---------------------------------------------------------------------------
 // Types for the OpenAPI subset we care about
@@ -745,7 +746,7 @@ interface RegistryBuildResult {
 
 function buildRegistry(): RegistryBuildResult {
     const openapiPath = resolve(ROOT, 'data/zentao-openapi.json');
-    const outputPath = resolve(ROOT, 'src/modules/generated.ts');
+    const outputPath = resolve(ROOT, GENERATED_PATH);
     const actionMapPath = resolve(ROOT, 'scripts/zentao-api-map.json');
 
     const doc: OpenAPIDoc = JSON.parse(readFileSync(openapiPath, 'utf-8'));
@@ -1190,6 +1191,12 @@ function main() {
         const current = readFileSync(result.outputPath, 'utf-8');
         if (current !== result.output) {
             console.error('Generated module registry is out of date.');
+            const patch = Bun.diff.createPatch(current, result.output, {
+                oldFileName: GENERATED_PATH,
+                context: 2,
+                maxEditLength: 100,
+            });
+            if (patch) process.stderr.write(patch);
             console.error('Run: bun run scripts/update-registry.ts');
             process.exitCode = 1;
             return;
