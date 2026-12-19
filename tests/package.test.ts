@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 describe('package exports', () => {
@@ -17,6 +18,8 @@ describe('package exports', () => {
     };
 
     expect(packageJson.scripts).toEqual(expect.objectContaining({
+      lint: 'bun lint --no-script --ignore-pattern src/modules/generated.ts src scripts tests',
+      'lint:changed': 'bun run scripts/lint-changed.ts',
       'registry:audit': 'bun run .agents/skills/update-openapi-registry/scripts/audit-generated-registry.ts',
       'registry:check': 'bun run scripts/update-registry.ts --check',
       'smoke:browser': 'bun run scripts/smoke-browser-bundler.ts',
@@ -31,7 +34,7 @@ describe('package exports', () => {
       'bun run test:coverage',
       'bun run typecheck',
       'bun run typecheck:tests',
-      'bun run --parallel registry:check registry:audit',
+      'bun run --parallel lint:changed registry:check registry:audit',
       'bun run build',
       'bun run --parallel architecture:check smoke:node smoke:browser smoke:package',
     ]);
@@ -48,12 +51,33 @@ describe('package exports', () => {
     expect(packageJson.devDependencies ?? {}).not.toHaveProperty('@types/turndown');
   });
 
-  test('prevents partial build artifacts when type checking fails', () => {
-    const tsconfig = JSON.parse(readFileSync(join(process.cwd(), 'tsconfig.json'), 'utf8')) as {
-      compilerOptions: Record<string, unknown>;
-    };
+  test('builds individual ESM modules and declarations, and leaves no partial output on type errors', () => {
+    const root = mkdtempSync(join(tmpdir(), 'zentao-api-build-'));
+    try {
+      mkdirSync(join(root, 'src/nested'), { recursive: true });
+      mkdirSync(join(root, 'scripts'));
+      for (const file of ['package.json', 'scripts/build-browser.ts', 'src/version.ts']) {
+        copyFileSync(file, join(root, file));
+      }
+      writeFileSync(join(root, 'src/browser-global.ts'), "export * from './version.js';\n");
+      const source = join(root, 'src/nested/value.ts');
+      const build = () => Bun.spawnSync([process.execPath, 'run', 'build'], { cwd: root });
+      writeFileSync(source, 'export const value: number = 42;\n');
+      const success = build();
+      expect(success.exitCode, success.stderr.toString()).toBe(0);
+      expect(readFileSync(join(root, 'dist/browser-global.js'), 'utf8')).toContain('./version.js');
+      expect(existsSync(join(root, 'dist/nested/value.js'))).toBe(true);
+      expect(readFileSync(join(root, 'dist/nested/value.d.ts'), 'utf8')).toContain('value: number');
+      expect(existsSync(join(root, 'dist/browser/zentao-api.global.js'))).toBe(true);
 
-    expect(tsconfig.compilerOptions.noEmitOnError).toBe(true);
+      writeFileSync(source, 'export const value: number = "invalid";\n');
+      const failure = build();
+      expect(failure.exitCode).not.toBe(0);
+      expect(failure.stderr.toString()).toContain('TS2322');
+      expect(existsSync(join(root, 'dist'))).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   test('package smoke test verifies the configured browser export target', () => {

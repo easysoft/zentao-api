@@ -245,10 +245,11 @@ describe('page links', () => {
       .toMatchObject({ moduleName: 'bug', methodName: 'view', requestType: 'PATH_INFO', params: { $1: '2' } });
   });
 
-  test.each(['bug-view-1.html', './bug-view-1.html', '/zentao/bug-view-1.html', '//zentao.example.com/zentao/bug-view-1.html'])
-    ('resolves relative and protocol-relative internal links (%s)', (url) => {
-      expect(parseLink(profile(), url)).toMatchObject({ moduleName: 'bug', methodName: 'view', vars: [['', '1']] });
-    });
+  test.each([
+    'bug-view-1.html', './bug-view-1.html', '/zentao/bug-view-1.html', '//zentao.example.com/zentao/bug-view-1.html',
+  ])('resolves relative and protocol-relative internal links (%s)', (url) => {
+    expect(parseLink(profile(), url)).toMatchObject({ moduleName: 'bug', methodName: 'view', vars: [['', '1']] });
+  });
 
   test.each([
     'https://other.example.com/zentao/bug-view-1.html',

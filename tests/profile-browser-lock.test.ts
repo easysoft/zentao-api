@@ -16,11 +16,12 @@ test('independent browser contexts coordinate profile writes with the same Web L
   const locks = {
     request: (name: string, _options: unknown, callback: () => Promise<unknown>) => {
       names.add(name);
-      const next = queue.then(async () => {
+      const runWithLock = async () => {
         expect(held).toBe(false);
         held = true;
         try { return await callback(); } finally { held = false; }
-      });
+      };
+      const next = queue.then(runWithLock);
       queue = next.catch(() => undefined);
       return next;
     },

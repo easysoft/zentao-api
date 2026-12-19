@@ -488,13 +488,20 @@ extendModuleAction('task', 'list', {
 bun install
 bun run test              # 单元测试，最多同时运行 4 个测试文件
 bun run test:real         # 真实禅道环境集成测试
+bun run lint:changed      # 检查本地改动
+bun run lint              # 全量检查源码、脚本和测试
 bun run typecheck         # 检查 SDK 源码类型
 bun run typecheck:tests   # 同时检查测试和脚本的类型
+bun run build             # 构建 ESM、类型声明和浏览器全局包
 bun run docs:dev          # 生成并预览文档站
-bun run check             # 完整 CI：测试、类型检查、注册表、构建、冒烟测试
+bun run check             # 测试、类型检查、增量 lint、注册表、构建、架构和冒烟测试
 ```
 
-单独运行一个测试文件可用 `bun test tests/client.test.ts`。类型检查使用 `bun check --no-script`，避免触发同名的 `check` 脚本。正式构建仍由 `tsc` 输出 JavaScript 和类型声明。
+单独运行一个测试文件可用 `bun test tests/client.test.ts`。类型检查使用 `bun check --no-script`，避免触发同名的 `check` 脚本。
+
+`bun run lint:changed` 默认检查相对 `HEAD` 变更的文件，包括暂存、未暂存和新增文件。检查整个分支可用 `LINT_BASE=origin/main bun run lint:changed`。CI 使用 PR 的目标提交或推送前的提交作为基准。无法比较时执行全量检查。两种模式都跳过自动生成的 `src/modules/generated.ts`。
+
+`bun build --dts --no-bundle` 按源码目录生成 ESM 和类型声明，随后由 `scripts/build-browser.ts` 注入版本信息并生成浏览器全局包。TypeDoc 继续使用项目安装的 TypeScript 6。
 
 `bun run test:real` 会依次读取 `.env.local` 和 `env.local`，已有环境变量优先，需要配置 `ZENTAO_URL`（或 `ZENTAO_BASE_URL`），以及 `ZENTAO_TOKEN` 或 `ZENTAO_ACCOUNT` / `ZENTAO_PASSWORD`。配置文件已被 Git 忽略，日志不输出密码或 Token。使用 `bun run test:real -- --keep-test-data` 可保留测试创建的数据，供排查失败场景。
 

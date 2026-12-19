@@ -1,4 +1,4 @@
-// Read tsc's ESM output so that type-only imports have already been erased.
+// Read the compiled ESM modules so that type-only imports have already been erased.
 import { isBuiltin } from 'node:module';
 import { posix } from 'node:path';
 

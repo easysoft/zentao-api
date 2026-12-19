@@ -9,13 +9,15 @@
 Package manager: **Bun only** (`bun install`). Do not use npm, pnpm, or yarn in this repo.
 
 ```sh
-bun test                  # Unit tests (Bun runner)
+bun run test              # Unit tests (four files in parallel)
 bun run test:real         # Integration tests (needs env config, see README)
 bun run test:coverage     # Tests with coverage
+bun run lint:changed      # Lint changes since LINT_BASE (default HEAD)
+bun run lint              # Lint src, scripts and tests, excluding the generated registry
 bun run typecheck         # Type-check src
 bun run typecheck:tests   # Type-check tests
-bun run build             # Clean → tsc → browser bundle
-bun run check             # Full CI: test + typecheck + registry + build + architecture + smoke
+bun run build             # Clean → Bun ESM and declarations → browser bundle
+bun run check             # Full CI: test + typecheck + incremental lint + registry + build + architecture + smoke
 bun run registry:check    # Verify generated registry is current
 bun run docs:generate     # Regenerate docs/reference (typedoc) + docs/zentao-api
 bun run docs:dev          # Generate + serve VitePress site locally
