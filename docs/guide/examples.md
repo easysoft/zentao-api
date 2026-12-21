@@ -323,6 +323,27 @@ await Bun.write('./attachment.zip', response.body);
 
 已知数字 ID 且只需响应流时，也可直接用 `client.request('/files/42/read', { query: { stream: 0 }, responseType: 'response' })`。`stream: 1` 让禅道生成整份 Base64 文本，下载原始字节应使用 `stream: 0`。
 
+## 生成附件读取和下载链接
+
+将附件写到富文本或协同文档时，用 `createFileLink` 生成站点页面地址。它复用客户端的站点配置和 `createLink` 路由规则，支持 GET、PATH_INFO 和 PATH_INFO2。无论生成哪种链接，都会查询元数据、核对附件 ID，并在遇到文档图片时核对归属。生成链接不会下载文件。
+
+```ts
+import { createFileLink } from 'zentao-api';
+
+const src = await createFileLink(298, { client, method: 'read', relative: true });
+// PATH_INFO 站点示例 /pm/file-read-298.png
+const href = await createFileLink('file:312', { client, method: 'download', relative: false });
+// GET 站点示例 https://example.com/pm/index.php?m=file&f=download&fileID=312
+
+// 浏览器中通过 DOM 设置属性，序列化时自动转义查询字符串。
+const a = document.createElement('a');
+a.href = href;
+a.textContent = '下载报告';
+console.log(a.outerHTML);
+```
+
+省略 `method` 时沿用已有链接的方法，数字 ID 和文档图片默认生成读取链接。读取链接采用附件扩展名，无法确定时抛出 `E_API_FAILED`。下载链接使用 `html` 视图。生成的 URL 不含凭据，打开时沿用访问者的禅道权限。站点配置可由客户端缓存。即使已设置全局版本，也需要有效的路由配置。
+
 ## 用 Markdown 写入富文本
 
 `request()` 接受应用提供的 `renderMarkdown` 回调，可以同步或异步返回 HTML。例如，使用应用里的 Marked 渲染需求描述：

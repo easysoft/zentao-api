@@ -188,6 +188,15 @@ if (response.body) await response.body.pipeTo(destination); // destination 为�
 
 只做本地识别时用 `parseFileReference(source, client.siteUrl)`，可从 `zentao-api/url` 单独导入。只查元数据时用 `resolveFileReference()`。两种高阶请求都接受 `document` 和 `signal`，已有文档数据时可直接传入 `doc/get` 的 `data`。
 
+生成正文中的图片地址或下载链接时，用 [`createFileLink`](https://github.com/easysoft/zentao-api/blob/main/docs/guide/examples.md#生成附件读取和下载链接) 按站点配置生成 URL。
+
+```ts
+import { createFileLink } from 'zentao-api';
+
+const src = await createFileLink(298, { client, method: 'read', relative: true });
+const href = await createFileLink(312, { client, method: 'download' });
+```
+
 ### 上传附件
 
 Node.js/Bun 可以直接把本地文件路径交给高阶 `request()`；SDK 会根据模块注册表构造 `multipart/form-data`。浏览器中请传 `File` 或 `Blob`，不能传本地路径。

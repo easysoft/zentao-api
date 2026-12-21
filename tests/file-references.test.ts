@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, expectTypeOf, test } from 'bun:test';
 import {
-  parseFileReference, parseFileUrl, readFile, resolveFileReference, setGlobalOptions, ZentaoClient,
+  createFileLink, parseFileReference, parseFileUrl, readFile, resolveFileReference, setGlobalOptions, ZentaoClient,
   type FileReferenceSource,
 } from '../src/index';
 
@@ -26,7 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const server of servers.splice(0)) server.stop(true);
   paths.length = 0;
-  setGlobalOptions({ version: undefined, client: undefined, actionAssistant: undefined });
+  setGlobalOptions({ version: undefined, client: undefined, actionAssistant: undefined, relative: undefined });
 });
 
 const image = '/pm/file-ajaxQuery-Zy1hYmM=-doc-7-YWJj-editor.html#misleading';
@@ -279,4 +279,68 @@ test('signal and timeout continue to govern a download after headers arrive', as
   const slow = await readFile(42, { client, responseType: 'response', timeout: 250 });
   await expect(slow.data.arrayBuffer()).rejects.toBeDefined();
   expect(paths).toEqual(['/files/42', '/files/42/read', '/files/42', '/files/42/read']);
+});
+
+test.each([
+  ['GET', 'index.php?m=file&f=read&fileID=42&t=png', 'index.php?m=file&f=download&fileID=42'],
+  ['PATH_INFO', 'file-read-42.png', 'file-download-42.html'],
+  ['PATH_INFO2', 'index.php/file-read-42.png', 'index.php/file-download-42.html'],
+] as const)('createFileLink uses %s routing, checks metadata and omits session and input parameters', async (requestType, read, download) => {
+  const client = serve((path, url, req) => {
+    if (url.searchParams.get('mode') === 'getconfig') {
+      expect(req.headers.has('Token')).toBe(false);
+      return Response.json({ version: '22.5', requestType, requestFix: '-', moduleVar: 'm', methodVar: 'f', viewVar: 't', sessionVar: 'sid' });
+    }
+    expect(path).toBe('/files/42');
+    expect(req.headers.get('ZenTao-Action-Assistant')).toBe('Writer');
+    return Response.json({ file });
+  });
+  setGlobalOptions({ client, relative: true, actionAssistant: 'Writer' });
+  const readPath = await createFileLink(client.siteUrl + '/file-read-42.gif?sid=private#untrusted');
+  expect(readPath).toBe('/pm/' + read);
+  expect(parseFileReference(readPath, client.siteUrl)).toMatchObject({ type: 'file', method: 'read', fileID: 42 });
+  const downloadUrl = await createFileLink('file:42', { method: 'download', relative: false });
+  expect(downloadUrl).toBe(client.siteUrl + '/' + download);
+  expect(parseFileReference(downloadUrl, client.siteUrl)).toEqual({ type: 'file', method: 'download', fileID: 42 });
+  expect(await createFileLink(42, { method: 'read' })).toBe(readPath);
+  expect(await createFileLink('file-download-42.html')).toBe('/pm/' + download);
+  expect(paths).toEqual(['/pm/', '/files/42', '/files/42', '/files/42', '/files/42']);
+});
+
+test('createFileLink honors a site router, instance prefix and custom variable or separator names', async () => {
+  const client = serve((_path, url) => {
+    if (!url.searchParams.has('mode')) return Response.json({ file });
+    const routing = { version: '23.0', webRoot: '/pm/', instCode: 'team', router: 'app.php' };
+    if (paths.length === 1) return Response.json({ ...routing, requestType: 'PATH_INFO2', requestFix: '_' });
+    return Response.json({ ...routing, requestType: 'GET', moduleVar: 'mod', methodVar: 'act', viewVar: 'view' });
+  });
+  expect(await createFileLink(42, { client })).toBe(client.siteUrl + '/team/app.php/file_read_42.png');
+  expect(await createFileLink(42, { client, forceRefreshConfig: true, relative: true }))
+    .toBe('/pm/team/app.php?mod=file&act=read&fileID=42&view=png');
+  expect(paths).toEqual(['/pm/', '/files/42', '/pm/', '/files/42']);
+});
+
+test('createFileLink validates document copies and uses the resolved numeric ID', async () => {
+  const client = serve((path, url) => {
+    if (url.searchParams.has('mode')) return Response.json({ version: '22.5', requestType: 'PATH_INFO', requestFix: '-' });
+    if (path === '/files/Zy1hYmM') return Response.json({ file: copy });
+    return Response.json({ data: file });
+  });
+  const result = await createFileLink(image, { client, document: { id: 7, html }, forceRefreshConfig: true });
+  expect(result).toBe(client.siteUrl + '/file-read-42.png');
+  expect(paths).toEqual(['/pm/', '/files/Zy1hYmM', '/files/0']);
+});
+
+test('createFileLink rejects invalid links and unsafe read extensions but supports downloads without a suffix', async () => {
+  const client = serve((_path, url) => {
+    if (url.searchParams.has('mode')) return Response.json({ version: '23.0', requestType: 'PATH_INFO', requestFix: '-' });
+    return Response.json({ file: { id: 42, extension: 'png?sid=private' } });
+  });
+  await expect(createFileLink(42, { client, method: 'edit' as never })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
+  await expect(createFileLink('/other/file-read-42.png', { client })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
+  await expect(createFileLink(42, { client, signal: AbortSignal.abort() })).rejects.toMatchObject({ code: 'E_ABORTED' });
+  expect(paths).toEqual([]);
+  await expect(createFileLink(43, { client })).rejects.toMatchObject({ code: 'E_FILE_REFERENCE_MISMATCH' });
+  await expect(createFileLink(42, { client })).rejects.toMatchObject({ code: 'E_API_FAILED' });
+  expect(await createFileLink(42, { client, method: 'download' })).toBe(client.siteUrl + '/file-download-42.html');
 });

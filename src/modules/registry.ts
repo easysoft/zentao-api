@@ -21,6 +21,7 @@ applyBuiltinOverrides(request);
 export { request, iteratePages } from '../request/index.js';
 export { readImageFile } from '../request/read-image-file.js';
 export { readFile } from '../request/read-file.js';
+export { createFileLink } from '../request/file-link.js';
 export { resolveFileReference } from '../request/file-reference.js';
 
 /** 将运行时注册表还原为生成的模块和 SDK 内置覆盖。 @internal */
