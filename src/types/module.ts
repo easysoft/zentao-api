@@ -1,5 +1,5 @@
 import type { ZentaoClient } from '../client/index.js';
-import type { ActionAssistant, ClientRequestBodyType, HttpMethod } from './client.js';
+import type { ActionAssistant, ClientRequestBodyType, ClientResponseType, HttpMethod } from './client.js';
 import type { RequestOptions, RequestProcessOptions } from './options.js';
 import type { Pager } from './response.js';
 
@@ -148,6 +148,8 @@ export type ModuleActionRequestCallback = (info: {
   actionAssistant?: ActionAssistant;
   /** 复合文件读取期间的取消信号，传给客户端可及时终止当前请求。 */
   signal?: AbortSignal;
+  /** readFile 为 file/read 指定的客户端响应格式。 */
+  responseType?: ClientResponseType;
   /** 本次调用选定的客户端。 */
   client: ZentaoClient;
   /** 调用方传入的原始请求选项。 */

@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, test } from 'bun:test';
+import { afterEach, beforeEach, expect, expectTypeOf, test } from 'bun:test';
 import {
-  parseFileReference, parseFileUrl, resolveFileReference, setGlobalOptions, ZentaoClient,
+  parseFileReference, parseFileUrl, readFile, resolveFileReference, setGlobalOptions, ZentaoClient,
   type FileReferenceSource,
 } from '../src/index';
 
@@ -162,4 +162,80 @@ test('cancel a config probe or in-flight file/get without continuing the lookup'
   await expect(resolveFileReference(image, { client, signal, forceRefreshConfig: true, skipVersionCheckOnConfigError: true }))
     .rejects.toMatchObject({ code: 'E_ABORTED' });
   expect(paths).toEqual(['/files/Zy1hYmM']);
+});
+
+test('readFile preserves binary bytes, names, inferred MIME and plain Base64 across source forms', async () => {
+  const bytes = Uint8Array.of(0, 255, 195, 40);
+  const streams: string[] = [];
+  const client = serve((path, url, req) => {
+    expect(req.headers.get('ZenTao-Action-Assistant')).toBe('Files');
+    expect(req.headers.get('Token')).toBe('file-token');
+    if (path === '/files/42') return Response.json({ file: { id: 42, title: '报告', extension: 'pdf' } });
+    streams.push(url.search);
+    if (url.searchParams.get('stream') === '1') return new Response('AP/DKA==');
+    return new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream' } });
+  });
+  setGlobalOptions({ client, actionAssistant: 'Files' });
+  const binary = await readFile('file:42');
+  expectTypeOf(binary.data).toEqualTypeOf<ArrayBuffer>();
+  expect(binary).toEqual({ fileID: 42, filename: '报告.pdf', title: '报告', extension: 'pdf', contentType: 'application/pdf', data: bytes.buffer });
+  const blob = await readFile('file-download-42.html', { responseType: 'blob' });
+  expectTypeOf(blob.data).toEqualTypeOf<Blob>();
+  expect(blob.data.type).toBe('application/pdf');
+  expect(await blob.data.arrayBuffer()).toEqual(bytes.buffer);
+  const base64 = await readFile(parseFileReference('file-read-42.png')!, { responseType: 'base64' });
+  expectTypeOf(base64.data).toEqualTypeOf<string>();
+  expect(base64.data).toBe('AP/DKA==');
+  expect(streams).toEqual(['?stream=0', '?stream=0', '?stream=1']);
+  expect(paths).toEqual(Array(3).fill(['/files/42', '/files/42/read']).flat());
+});
+
+test('readFile reuses one forced version check and only reads the verified copy', async () => {
+  const client = serve((path, url) => {
+    if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: 'biz14.0' });
+    if (path === '/files/Zy1hYmM') return Response.json({ file: copy });
+    if (path === '/files/0') return Response.json({ result: 'success', data: file });
+    return new Response(Uint8Array.of(1));
+  });
+  const result = await readFile(image, { client, document: { html }, forceRefreshConfig: true, responseType: 'arrayBuffer' });
+  expectTypeOf(result.data).toEqualTypeOf<ArrayBuffer>();
+  expect(result.fileID).toBe(42);
+  expect(result.data.byteLength).toBe(1);
+  expect(paths).toEqual(['/pm/', '/files/Zy1hYmM', '/files/0', '/files/42/read']);
+});
+
+test('readFile keeps zero-byte files and unknown formats', async () => {
+  const client = serve(path => path === '/files/42' ? Response.json({ file: { id: 42, size: 0 } }) : new Response(null));
+  expect((await readFile(42, { client })).data.byteLength).toBe(0);
+  expect((await readFile(42, { client, responseType: 'blob' })).data.size).toBe(0);
+  expect((await readFile(42, { client, responseType: 'base64' })).data).toBe('');
+});
+
+test('readFile checks the selected format and file/read version before looking up any data', async () => {
+  const client = serve(() => Response.json({ file }));
+  setGlobalOptions({ version: '22.5' });
+  await expect(readFile(42, { client, responseType: 'json' as never })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
+  await expect(readFile(image, { client, skipVersionCheckOnConfigError: true })).rejects.toMatchObject({
+    code: 'E_UNSUPPORTED_ZENTAO_VERSION', params: { action: 'file/read' },
+  });
+  await expect(readFile('https://foreign.test/pm/file-read-42.txt', { client })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
+  expect(paths).toEqual([]);
+});
+
+test('readFile stops on ownership mismatch and propagates file/read HTTP failures', async () => {
+  const client = serve(path => path.endsWith('/read') ? new Response('denied', { status: 403 }) : Response.json({ file }));
+  await expect(readFile(43, { client })).rejects.toMatchObject({ code: 'E_FILE_REFERENCE_MISMATCH' });
+  await expect(readFile(42, { client })).rejects.toMatchObject({ code: 'E_HTTP_ERROR', details: { status: 403 } });
+  expect(paths).toEqual(['/files/43', '/files/42', '/files/42/read']);
+});
+
+test('readFile forwards cancellation while fetching bytes', async () => {
+  const controller = new AbortController();
+  const client = serve(path => {
+    if (path === '/files/42') return Response.json({ file });
+    controller.abort();
+    return new Response('ignored');
+  });
+  await expect(readFile(42, { client, signal: controller.signal })).rejects.toMatchObject({ code: 'E_ABORTED' });
+  expect(paths).toEqual(['/files/42', '/files/42/read']);
 });

@@ -168,6 +168,22 @@ console.log(result.resultObjectType); // 'product'
 const raw = await request('product/list', {}, { raw: true });
 ```
 
+### 读取附件
+
+`readFile()` 可直接读取数字 ID、`file:ID`、本站读取或下载链接，以及协同文档的图片链接。它先核对附件元数据，再通过 `file/read` 获取内容，要求禅道 `23.0 / biz14.0 / max9.0 / ipd6.0` 或更高版本。
+
+```ts
+import { readFile, resolveFileReference } from 'zentao-api';
+
+const info = await resolveFileReference('file:42', { client });
+console.log(info.filename, info.contentType, info.size);
+
+const file = await readFile('file-download-42.html', { client, responseType: 'blob' });
+console.log(file.data.size);
+```
+
+只做本地识别时用 `parseFileReference(source, client.siteUrl)`，可从 `zentao-api/url` 单独导入。只查元数据时用 `resolveFileReference()`。两种高阶请求都接受 `document` 和 `signal`，已有文档数据时可直接传入 `doc/get` 的 `data`。
+
 ### 上传附件
 
 Node.js/Bun 可以直接把本地文件路径交给高阶 `request()`；SDK 会根据模块注册表构造 `multipart/form-data`。浏览器中请传 `File` 或 `Blob`，不能传本地路径。

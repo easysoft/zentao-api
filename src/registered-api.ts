@@ -3,6 +3,7 @@ export {
   iteratePages,
   request,
   readImageFile,
+  readFile,
   resolveFileReference,
   defineModuleActions,
   defineModules,
@@ -21,4 +22,5 @@ export {
 } from './modules/registry.js';
 export type { BuiltinRequestName, RequestParamsFor, RequestResultFor } from './request/index.js';
 export type { ImageFileContent } from './request/read-image-file.js';
+export type { FileResponseType, ReadFileOptions, FileContent } from './request/read-file.js';
 export type { FileReferenceSource, ResolveFileReferenceOptions, ResolvedFileReference } from './request/file-reference.js';

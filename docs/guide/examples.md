@@ -274,7 +274,19 @@ const sameAttachment = await request('file/42');
 // fileID 也接受既有 Base64 编码 gid，按原值传入，由 SDK 编码路径段。
 ```
 
-禅道 `23.0 / biz14.0 / max9.0 / ipd6.0` 起，使用 `file/read` 读取内容：
+禅道 `23.0 / biz14.0 / max9.0 / ipd6.0` 起，可用 `readFile` 一次取得附件元数据和内容。默认的 `data` 是 `ArrayBuffer`。浏览器可选择 `Blob`，需要纯 Base64 文本时选择 `base64`。这三种模式都会将完整内容载入内存。
+
+```ts
+import { readFile } from 'zentao-api';
+
+const report = await readFile('file:42', { client });
+console.log(report.filename, report.contentType, report.data.byteLength);
+
+const download = await readFile('file-download-42.html', { client, responseType: 'blob' });
+const text = await readFile(42, { client, responseType: 'base64' });
+```
+
+`readFile` 会先检查版本，再用 `file/get` 查询文件名和扩展名。用协同文档图片地址读取时，会核对目标文档的归属，必要时复用传入的 `document.html`。已知数字 ID 且只需内容时可直接调用 `file/read`，省去元数据查询。
 
 ```ts
 const content = await request('file/read', { fileID: 42 });

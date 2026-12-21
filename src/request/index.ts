@@ -2,6 +2,7 @@ import { ZentaoError } from '../misc/errors.js';
 import { assertSupportedVersion } from '../misc/zentao-version.js';
 import { getGlobalOptions } from '../misc/global-options.js';
 import type {
+  ClientResponseType,
   DataRecord,
   FileCreateParams,
   FileCreateResult,
@@ -235,9 +236,10 @@ export async function requestInternal<T = unknown>(
   name: string,
   params: Record<string, unknown>,
   options: RequestOptions,
-  { version, prepareRichText = true, checkSession, attempt, cursor, signal }: {
+  { version, prepareRichText = true, checkSession, attempt, cursor, signal, responseType }: {
     version?: string | null;
     signal?: AbortSignal;
+    responseType?: ClientResponseType;
     prepareRichText?: boolean;
     checkSession?: () => void;
     attempt?: WriteAttempt;
@@ -291,6 +293,7 @@ export async function requestInternal<T = unknown>(
   }
   const transportOptions = {
     ...(signal && { signal }),
+    ...(responseType && { responseType }),
     timeout: options.timeout ?? globals.timeout,
     insecure: options.insecure ?? globals.insecure,
     actionAssistant: options.actionAssistant !== undefined ? options.actionAssistant : globals.actionAssistant,

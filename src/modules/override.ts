@@ -776,14 +776,15 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
         description: '返回格式',
         options: [{ value: 0, label: '原始文件内容' }, { value: 1, label: 'Base64 文本' }],
       }],
-      request: async ({ request: command, client, timeout, insecure, actionAssistant }) => {
+      request: async ({ request: command, client, timeout, insecure, actionAssistant, signal, responseType }) => {
         const stream = command.query?.stream;
         if (stream !== 0 && stream !== 1 && stream !== '0' && stream !== '1') {
           throw new ZentaoError('E_INVALID_PARAM', { param: 'stream', value: String(stream) });
         }
         return client.request(command.path, {
           method: 'GET', query: command.query, timeout, insecure, actionAssistant,
-          responseType: stream === 1 || stream === '1' ? 'text' : 'arrayBuffer',
+          ...(signal && { signal }),
+          responseType: responseType ?? (stream === 1 || stream === '1' ? 'text' : 'arrayBuffer'),
         });
       },
     },
