@@ -20,11 +20,13 @@ const requestJSON: ModuleActionRequestCallback = async info => {
   const response = await client.request(command.path, trackWrite({
     method: command.action.method!.toUpperCase() as HttpMethod,
     query: command.query, body, bodyType, timeout, insecure, actionAssistant, responseType: 'response',
+    ...(info.signal && { signal: info.signal }),
   } as const, write));
   let responseText: string;
   try {
     responseText = await response.text();
   } catch (error) {
+    if (info.signal?.aborted) throw asTransportError(error, info.signal);
     if (!write) throw error;
     throw (write.responseBodyError ?? asTransportError)(error);
   }
@@ -745,6 +747,10 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
       method: 'get',
       path: '/files/{fileID}',
       pathParams: { fileID: '附件 ID 或 Base64 编码 gid' },
+      params: [
+        { name: 'objectType', type: 'string', description: '按 GID 查询时优先匹配的所属对象类型' },
+        { name: 'objectID', type: 'number', description: '按 GID 查询时优先匹配的所属对象 ID，仍需核对返回的文件归属' },
+      ],
       resultType: 'object',
       resultGetter: 'file',
       // Base64 中的 +、/ 必须保持为路径参数的一部分。

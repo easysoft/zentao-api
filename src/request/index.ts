@@ -230,13 +230,14 @@ export async function* iteratePages<Row = DataRecord>(
   } while (cursor.pageID !== undefined);
 }
 
-/** version 为 undefined 时解析一次，null 表示本次调用已选择跳过版本检查。 */
-async function requestInternal<T = unknown>(
+/** @internal version 为 undefined 时解析一次，null 表示本次调用已选择跳过版本检查。 */
+export async function requestInternal<T = unknown>(
   name: string,
   params: Record<string, unknown>,
   options: RequestOptions,
-  { version, prepareRichText = true, checkSession, attempt, cursor }: {
+  { version, prepareRichText = true, checkSession, attempt, cursor, signal }: {
     version?: string | null;
+    signal?: AbortSignal;
     prepareRichText?: boolean;
     checkSession?: () => void;
     attempt?: WriteAttempt;
@@ -289,6 +290,7 @@ async function requestInternal<T = unknown>(
     if (write) write.phase = 'preparing';
   }
   const transportOptions = {
+    ...(signal && { signal }),
     timeout: options.timeout ?? globals.timeout,
     insecure: options.insecure ?? globals.insecure,
     actionAssistant: options.actionAssistant !== undefined ? options.actionAssistant : globals.actionAssistant,

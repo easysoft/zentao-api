@@ -146,6 +146,8 @@ export type ModuleActionRequestCallback = (info: {
   insecure?: boolean;
   /** 操作辅助工具标记，未指定时回落到全局选项；需传给客户端及回调内部的后续请求。 */
   actionAssistant?: ActionAssistant;
+  /** 复合文件读取期间的取消信号，传给客户端可及时终止当前请求。 */
+  signal?: AbortSignal;
   /** 本次调用选定的客户端。 */
   client: ZentaoClient;
   /** 调用方传入的原始请求选项。 */

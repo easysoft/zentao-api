@@ -7,13 +7,18 @@ import type { FileBindingOptions, GlobalOptions, RequestOptions } from '../types
 export const FILE_BINDING_MINIMUMS = VERSION_23_MINIMUMS;
 
 /** @internal null 表示调用方明确允许配置获取失败后跳过版本检查。 */
-export async function resolveRequestVersion(options: RequestOptions, globals: GlobalOptions, version = globals.version): Promise<string | null> {
+export async function resolveRequestVersion(
+  options: RequestOptions & { signal?: AbortSignal },
+  globals: GlobalOptions,
+  version = globals.version,
+): Promise<string | null> {
   if (!options.forceRefreshConfig && version !== undefined) return version;
   const client = options.client ?? globals.client;
   if (!client) throw new ZentaoError('E_NO_GLOBAL_CLIENT');
   try {
     return (await client.getZentaoConfig({
       forceRefresh: options.forceRefreshConfig,
+      ...(options.signal && { signal: options.signal }),
       timeout: options.timeout ?? globals.timeout,
       insecure: options.insecure ?? globals.insecure,
     })).version;

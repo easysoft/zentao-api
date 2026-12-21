@@ -373,6 +373,20 @@ parseFileReference('/file-ajaxQuery-Zy1hYmM=-doc-7-YWJj-editor.html');
 
 `parseFileReference(source, siteUrl)` 识别数字 ID、`file:ID`、读取与下载链接以及协同文档的图片地址。指定站点时，`/pm/` 下的安装只接受该目录内的路径和链接。解析不发起请求，遇到外站地址、重复的路由参数或无效 GID 时返回 `undefined`。文档图片还需查明归属才能得到数字文件 ID。
 
+用 `resolveFileReference` 取得数字 ID、文件名、推断的 MIME 类型和归属信息。它只查询元数据。解析后的对象视为当前站点的引用，处理外部输入时直接传原始 URL，或在解析时提供 `client.siteUrl`。
+
+```ts
+import { resolveFileReference } from 'zentao-api';
+
+const attachment = await resolveFileReference('file:298', { client });
+console.log(attachment.fileID, attachment.filename, attachment.contentType);
+
+const image = await resolveFileReference('file-ajaxQuery-Zy1hYmM=-doc-7-YWJj-editor.html', { client });
+console.log(image.fileID, image.objectID, image.gid);
+```
+
+同一张图片复制到其他文档后，GID 可能重复。SDK 先用 GID 和文档归属参数查询 `file/get`。服务端可能回退到全局 GID 查询，因此 SDK 会核对返回的文档 ID 和 GID。未匹配时，从目标文档 HTML 中找到同一图片的 `alt`，按文档 ID 和标题查询，再次核对归属。已有 `doc/get` 的 `data` 时，传入 `{ client, document: data }` 可复用其中的 `html`。无法确认归属时抛出 `E_FILE_REFERENCE_MISMATCH`，权限和网络错误直接向上传递。
+
 用 `readImageFile` 读取当前站点的图片，可传 URL、同站点的解析结果或数字 ID。路径带已知图片后缀时直接调用 `file/read`。数字 ID 和无后缀的读取链接先查 `file/get`，以 `extension` 为准，缺省时取 `title` 后缀。查询式链接中的 `t=png` 等视图参数可能是默认值。
 
 下载链接、有歧义的查询和非图片路径会在请求前返回 `undefined`。元数据表明附件不是图片或读取到空内容时也返回 `undefined`，请求错误会抛出。

@@ -68,7 +68,7 @@ function isFileUploadDataInput(value: unknown): value is FileUploadDataInput {
   return isRecord(value) && Object.prototype.hasOwnProperty.call(value, 'data') && typeof value.filename === 'string';
 }
 
-function inferContentType(filename: string): string {
+export function inferContentType(filename: string): string {
   const normalized = filename.toLowerCase();
   const dotIndex = normalized.lastIndexOf('.');
   return dotIndex >= 0 ? MIME_TYPES[normalized.slice(dotIndex)] ?? 'application/octet-stream' : 'application/octet-stream';
