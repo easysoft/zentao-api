@@ -239,3 +239,44 @@ test('readFile forwards cancellation while fetching bytes', async () => {
   await expect(readFile(42, { client, signal: controller.signal })).rejects.toMatchObject({ code: 'E_ABORTED' });
   expect(paths).toEqual(['/files/42', '/files/42/read']);
 });
+
+test('readFile returns a live, unconsumed Response and preserves status, headers and binary chunks', async () => {
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  const client = serve((path, url) => {
+    if (path === '/files/42') return Response.json({ file });
+    expect(url.search).toBe('?stream=0');
+    return new Response(new ReadableStream<Uint8Array>({
+      start(controller) {
+        stream = controller;
+        controller.enqueue(Uint8Array.of(0, 255));
+      },
+    }), { status: 206, headers: { 'X-File': 'original' } });
+  });
+  const result = await readFile('file-download-42.html', { client, responseType: 'response', timeout: 2_000 });
+  expectTypeOf(result.data).toEqualTypeOf<Response>();
+  expect(result.filename).toBe(file.title);
+  expect(result.data.bodyUsed).toBe(false);
+  expect(result.data.headers.get('X-File')).toBe('original');
+  expect(result.data.status).toBe(206);
+  const reader = result.data.body!.getReader();
+  expect((await reader.read()).value).toEqual(Uint8Array.of(0, 255));
+  stream.enqueue(Uint8Array.of(128));
+  stream.close();
+  expect((await reader.read()).value).toEqual(Uint8Array.of(128));
+  expect((await reader.read()).done).toBe(true);
+  expect(paths).toEqual(['/files/42', '/files/42/read']);
+});
+
+test('signal and timeout continue to govern a download after headers arrive', async () => {
+  const client = serve(path => path === '/files/42' ? Response.json({ file }) : new Response(new ReadableStream({
+    start(controller) { controller.enqueue(Uint8Array.of(1)); },
+  })));
+  const controller = new AbortController();
+  const download = await readFile(42, { client, signal: controller.signal, responseType: 'response', timeout: 2_000 });
+  const consuming = download.data.arrayBuffer();
+  controller.abort();
+  await expect(consuming).rejects.toBeDefined();
+  const slow = await readFile(42, { client, responseType: 'response', timeout: 250 });
+  await expect(slow.data.arrayBuffer()).rejects.toBeDefined();
+  expect(paths).toEqual(['/files/42', '/files/42/read', '/files/42', '/files/42/read']);
+});

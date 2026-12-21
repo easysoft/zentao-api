@@ -309,17 +309,19 @@ const bytes = await client.request('/files/42/read', {
 });
 ```
 
-下载大文件时，使用 `responseType: 'response'` 读取响应流。在 Bun 1.5 中，可以把 `response.body` 直接交给 `Bun.write()`，边下载边写入磁盘。保留 `stream: 0` 获取原始字节。超时覆盖整个下载过程，可按文件大小和网速调整。
+下载大文件时，`readFile` 的 `responseType: 'response'` 保留原始 `Response`，收到响应头后即可逐块读取。`signal` 可取消整个操作，`timeout` 分别作用于每次请求，并持续到下载响应体消费完毕。放弃下载时调用 `response.body?.cancel()`，已经取得 reader 时改用 `reader.cancel()`。
 
 ```ts
-const response = await client.request('/files/42/read', {
-  query: { stream: 0 },
-  responseType: 'response',
-  timeout: 120_000,
+const controller = new AbortController();
+const { data: response } = await readFile(42, {
+  client, responseType: 'response', signal: controller.signal, timeout: 120_000,
 });
 if (!response.body) throw new Error('附件响应缺少正文');
+// Bun 可直接将响应流写入本地指定路径。
 await Bun.write('./attachment.zip', response.body);
 ```
+
+已知数字 ID 且只需响应流时，也可直接用 `client.request('/files/42/read', { query: { stream: 0 }, responseType: 'response' })`。`stream: 1` 让禅道生成整份 Base64 文本，下载原始字节应使用 `stream: 0`。
 
 ## 用 Markdown 写入富文本
 

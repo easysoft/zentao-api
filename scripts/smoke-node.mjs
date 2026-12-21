@@ -52,6 +52,11 @@ const server = createServer((request, response) => {
   }
   receivedContentType = String(request.headers['content-type'] ?? '');
   receivedAssistant = request.headers['zentao-action-assistant'];
+  if (request.method === 'GET' && request.url === '/api.php/v2/files/1') {
+    response.writeHead(200, { 'Content-Type': 'application/json' });
+    response.end(JSON.stringify({ file: { id: '1', title: 'report.pdf' } }));
+    return;
+  }
   if (request.url?.startsWith('/api.php/v2/files/1/read?')) {
     const bytes = Buffer.from([0, 255, 195, 40]);
     const base64 = new URL(request.url, 'http://localhost').searchParams.get('stream') === '1';
@@ -121,6 +126,10 @@ try {
   assert.deepEqual(new Uint8Array(content.data), new Uint8Array([0, 255, 195, 40]));
   const base64 = await api.request('file/read', { fileID: 1, stream: 1 }, { client: uploadClient });
   assert.equal(base64.data, Buffer.from([0, 255, 195, 40]).toString('base64'));
+  const download = await api.readFile('file-download-1.html', { client: uploadClient, responseType: 'response' });
+  assert.equal(download.filename, 'report.pdf');
+  assert.equal(download.data.bodyUsed, false);
+  assert.deepEqual(new Uint8Array(await download.data.arrayBuffer()), new Uint8Array([0, 255, 195, 40]));
 
   api.defineModules({ name: 'htmlsmoke', actions: [{
     name: 'create', type: 'create', path: '/htmlsmoke', minVersion: ['23.0'],

@@ -180,6 +180,10 @@ console.log(info.filename, info.contentType, info.size);
 
 const file = await readFile('file-download-42.html', { client, responseType: 'blob' });
 console.log(file.data.size);
+
+// 大文件按需读取原始响应体，不将整个文件载入内存。
+const { data: response } = await readFile(42, { client, responseType: 'response' });
+if (response.body) await response.body.pipeTo(destination); // destination 为调用方提供的 WritableStream
 ```
 
 只做本地识别时用 `parseFileReference(source, client.siteUrl)`，可从 `zentao-api/url` 单独导入。只查元数据时用 `resolveFileReference()`。两种高阶请求都接受 `document` 和 `signal`，已有文档数据时可直接传入 `doc/get` 的 `data`。

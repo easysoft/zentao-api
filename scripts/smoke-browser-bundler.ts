@@ -86,6 +86,21 @@ try {
       },
     });
     assert(result.data?.dailyWorkHours === 8, `${bundler}: request lost a built-in override.`);
+
+    const readPath = await bundleConsumer('read-file-only', [
+      "import { readFile } from 'zentao-api';",
+      "export const download = client => readFile(1, { client, responseType: 'response' });",
+    ].join('\n'), bundler);
+    const { download } = await import(pathToFileURL(readPath).href);
+    const { data, filename } = await download({
+      getZentaoConfig: async () => ({ version: '23.0' }),
+      request: async (path: string) => {
+        if (path === '/files/1') return Response.json({ file: { id: 1, title: 'hello.txt' } });
+        assert(path === '/files/1/read', `${bundler}: readFile resolved the wrong path.`);
+        return new Response('hello');
+      },
+    });
+    assert(filename === 'hello.txt' && !data.bodyUsed && await data.text() === 'hello', `${bundler}: readFile lost a built-in override.`);
   }
 
   let receivedBody: unknown;
@@ -100,6 +115,9 @@ try {
     setTimeout,
     clearTimeout,
     structuredClone,
+    atob,
+    btoa,
+    ReadableStream,
     URL,
     URLSearchParams,
     AbortController,
@@ -121,6 +139,10 @@ try {
       receivedToken = headers.get('Token') ?? undefined;
       receivedAssistant = headers.get('ZenTao-Action-Assistant');
       receivedBody = init?.body;
+      if (new URL(_url).pathname === '/api.php/v2/files/Zy1hYmM') {
+        assert(!headers.has('Token') && init?.credentials !== 'omit', 'Same-site browser lookup changed credentials.');
+        return Promise.resolve(Response.json({ file: { id: 1, title: 'image.png', gid: 'abc', objectType: 'doc', objectID: 7 } }));
+      }
       if (new URL(_url).pathname === '/api.php/v2/files/1/read') {
         return Promise.resolve(new Response(new URL(_url).searchParams.get('stream') === '1'
           ? 'AP/DKA==' : new Uint8Array([0, 255, 195, 40])));
@@ -178,6 +200,13 @@ try {
   assert(Array.from(new Uint8Array(content.data)).join(',') === '0,255,195,40', 'Browser file/read changed binary content.');
   const base64 = await api.request('file/read', { id: 1, stream: '1' }, { client });
   assert(base64.data === 'AP/DKA==', 'Browser file/read did not preserve Base64 text.');
+
+  const cookieClient = new api.ZentaoClient('https://zentao.example.com');
+  const download = await api.readFile('file-ajaxQuery-Zy1hYmM=-doc-7-YWJj-editor.html', {
+    client: cookieClient, responseType: 'response',
+  });
+  assert(receivedToken === undefined && download.fileID === 1 && !download.data.bodyUsed, 'Tokenless document download failed.');
+  assert(Array.from(new Uint8Array(await download.data.arrayBuffer())).join(',') === '0,255,195,40', 'Browser stream changed bytes.');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

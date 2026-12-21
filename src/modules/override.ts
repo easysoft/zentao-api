@@ -761,7 +761,7 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
       name: 'read',
       minVersion: VERSION_23_MINIMUMS,
       display: '读取附件内容',
-      description: '默认返回 ArrayBuffer；stream=1 返回 Base64 字符串。两种模式均完整载入内存，大文件流式读取可使用底层客户端的 responseType: response。',
+      description: '默认返回 ArrayBuffer，stream=1 返回 Base64 字符串。两种模式均完整载入内存，大文件可使用 readFile 的 responseType: response 获取流。',
       type: 'get',
       method: 'get',
       path: '/files/{fileID}/read',
