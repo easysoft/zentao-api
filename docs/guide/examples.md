@@ -204,6 +204,7 @@ Node.js/Bun 中，高阶 `request()` 可以直接读取本地文件路径并按 
 ```ts
 await request('file/create', {
   file: '/tmp/zentao-api-upload.txt',
+  extra: '',
   objectType: 'story',
   objectID: 1001,
 }, {
@@ -216,6 +217,7 @@ await request('file/create', {
 ```ts
 await request('file/create', {
   file: fileInput.files![0],
+  extra: '',
   objectType: 'bug',
   objectID: 1001,
 });
@@ -231,6 +233,10 @@ await request('file/create', {
 ```
 
 `extra` 也可放在 `params.data` 中，优先于平铺参数。省略时默认发送 `'editor'`，普通附件可显式传 `extra: ''`。上传接口的最低版本保持不变；该字段仅用于上传。
+
+当 `extra: ''`、`objectType` 和正整数 `objectID` 同时指定时，SDK 会为每次普通附件上传生成独立的 `uid`，通过上传请求的查询参数传递。即使在同一登录会话中连续给 Bug 上传两个附件，再保存协同文档，这两个附件也不会进入文档保存所用的默认批次。普通附件上传后直接按文件 ID 引用即可。
+
+自动隔离要求禅道支持并保留客户端 `uid`（版本要求见下文）。旧版本或因配置获取失败而跳过版本检查时，普通附件沿用原请求格式。显式传入的 `uid` 仍按原规则校验和传递。
 
 `file/update` 用于修改文件名称，要求 `fileID` 和 `fileName`，最低版本为 `22.5 / biz13.5 / max8.5 / ipd5.5`：
 

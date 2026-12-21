@@ -8,7 +8,7 @@ import { isPlainObject, isRecord } from '../utils/object.js';
 import { createLink, parseLink } from '../utils/link.js';
 import { parseHtmlFiles, rewriteHtmlFiles, type HtmlFileReference, type HtmlFileReplacement } from './html-files.js';
 import { inferExtension, normalizeFilename } from './prepare-body.js';
-import { FILE_BINDING_MINIMUMS } from './version.js';
+import { FILE_BINDING_MINIMUMS, supportsFileBinding } from './version.js';
 import { positiveID, type FileReceipt } from './write-outcome.js';
 
 type FileRequest = (action: 'create' | 'delete', params: Record<string, unknown>, checkSession?: () => void) => Promise<FileReceipt>;
@@ -61,6 +61,13 @@ export function setFileUid(command: ModuleActionRequest, value: unknown, version
     command.data = { ...command.data, uid: value };
   }
   return value;
+}
+
+// A directly attached file must not join the session's default batch for later object saves.
+export async function isolateAttachment(command: ModuleActionRequest, version: string | null): Promise<void> {
+  const data = command.data;
+  if (data?.extra !== '' || !data.objectType || !positiveID(data.objectID)) return;
+  if (version !== null && await supportsFileBinding({ version })) setFileUid(command, await newFileUid(), version);
 }
 
 async function localPath(path: string): Promise<string> {

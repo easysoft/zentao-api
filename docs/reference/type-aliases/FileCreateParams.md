@@ -14,4 +14,4 @@
 | `file` | [`FileUploadSource`](FileUploadSource.md) | - |
 | `objectID?` | `number` | - |
 | `objectType?` | `"bug"` \| `"story"` \| `"task"` \| `"testcase"` \| `string` & `object` | - |
-| `uid?` | `string` | 上传批次。保存同一对象时在 JSON 体中携带相同 uid，并使用同一个 Token。 |
+| `uid?` | `string` | 指定所属对象的普通附件在支持批次绑定的版本上自动使用独立批次。预上传图片时，上传与保存同一对象须使用相同的 uid 和 Token。 |

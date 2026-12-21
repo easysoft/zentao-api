@@ -19,7 +19,7 @@ import type { BuiltinActionMeta, BuiltinModuleName } from '../modules/generated.
 import { explicitBodyFieldSource, parseRequestData, resolveActionRequest } from '../modules/resolve.js';
 import { isRecord } from '../utils/object.js';
 import { prepareActionBody } from './prepare-body.js';
-import { HtmlFileRequest, setFileUid } from './html-file-request.js';
+import { HtmlFileRequest, isolateAttachment, setFileUid } from './html-file-request.js';
 import { renderExplicitMarkdown } from './markdown.js';
 import { assertListPage, setIterationPage, type PageCursor } from './pagination.js';
 import { normalizeResponse, stringifyMessage } from './response.js';
@@ -305,6 +305,7 @@ export async function requestInternal<T = unknown>(
   const flatUid = isUpload && command.query?.uid !== undefined ? command.query.uid : command.params.uid;
   const explicitUid = command.data?.uid !== undefined ? command.data.uid : flatUid;
   const uid = isWrite && explicitUid !== undefined ? setFileUid(command, explicitUid, version) : undefined;
+  if (isUpload && explicitUid === undefined) await isolateAttachment(command, version);
   const files = prepareRichText && isWrite && !isUpload ? new HtmlFileRequest(command, {
     client, version, ...transportOptions,
     fileResolver: options.fileResolver ?? globals.fileResolver,

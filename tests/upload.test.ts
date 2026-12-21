@@ -89,6 +89,88 @@ describe('high-level file uploads', () => {
     } finally { server.stop(true); }
   });
 
+  test('keeps ordinary attachments out of the session batch used by later document saves', async () => {
+    const owners = new Map<number, string>();
+    const batches = new Map<string, number[]>();
+    const server = createMockServer(async req => {
+      const url = new URL(req.url);
+      expect(req.headers.get('Token')).toBe('ss_same_session');
+      if (req.method === 'POST') {
+        const form = await req.formData();
+        const uid = url.searchParams.get('uid') ?? 'apiv2';
+        const id = owners.size + 1;
+        owners.set(id, form.get('objectType') + '/' + form.get('objectID'));
+        batches.set(uid, [...(batches.get(uid) ?? []), id]);
+        expect(url.searchParams.get('extra') ?? form.get('extra')).toBe('');
+        expect(form.has('uid')).toBe(false);
+        return Response.json({ status: 'success', id });
+      }
+      expect(url.pathname).toBe('/api.php/v2/doc/docs/20447');
+      const { uid = 'apiv2' } = await req.json() as { uid?: string };
+      // ZenTao binds every file in the selected session batch, even without a body reference.
+      for (const id of batches.get(uid) ?? []) owners.set(id, 'doc/20447');
+      return Response.json({ status: 'success' });
+    });
+    try {
+      setGlobalOptions({ version: 'ipd6.1' });
+      const client = new ZentaoClient({ baseUrl: server.url.href, token: 'ss_same_session' });
+      const params = Object.freeze({ file: new Blob(['note']), objectType: 'bug', objectID: 207, extra: '' });
+      await Promise.all([request('file/create', params, { client }), request('file/create', params, { client, raw: true })]);
+      await request('file/create', { ...params, data: JSON.stringify({ objectType: 'doc', objectID: 20447 }) }, { client });
+      await request('doc/update', { docID: 20447, title: 'Notes', contentType: 'doc', content: 'New text' }, { client });
+      expect([...owners.values()]).toEqual(['bug/207', 'bug/207', 'doc/20447']);
+      expect(batches.size).toBe(3);
+      expect(batches.has('apiv2')).toBe(false);
+      for (const uid of batches.keys()) expect(uid).toMatch(/^[A-Za-z0-9_-]+$/);
+    } finally { server.stop(true); }
+  });
+
+  test('isolates ordinary uploads only when binding is supported and preserves explicit uid precedence', async () => {
+    const urls: URL[] = [];
+    const server = createMockServer(req => {
+      urls.push(new URL(req.url));
+      return Response.json({ status: 'success', id: 42 });
+    });
+    try {
+      const client = new ZentaoClient(server.url.href);
+      const params = { file: new Blob(['note']), objectType: 'story', objectID: 7, data: { extra: '' } };
+      for (const version of ['22.9', 'biz13.9', 'max8.9', 'ipd5.9']) {
+        setGlobalOptions({ version });
+        await request('file/create', params, { client });
+        expect(urls.at(-1)?.search).toBe('');
+      }
+      for (const version of ['23.0', 'biz14.0', 'max9.0', 'ipd6.0']) {
+        setGlobalOptions({ version });
+        await request('file/create', params, { client });
+        const query = urls.at(-1)!.searchParams;
+        expect(query.get('uid')).toMatch(/^[A-Za-z0-9_-]+$/);
+        expect(query.get('extra')).toBe('');
+      }
+      await request('file/create', { ...params, uid: 'flat', data: { uid: 'manual', extra: '' } }, { client });
+      expect(urls.at(-1)?.searchParams.get('uid')).toBe('manual');
+      expect(urls).toHaveLength(9);
+    } finally { server.stop(true); }
+  });
+
+  test('keeps multipart uploads unchanged when the version check was skipped', async () => {
+    const urls: URL[] = [];
+    const server = Bun.serve({ port: 0, async fetch(req) {
+      const url = new URL(req.url);
+      urls.push(url);
+      if (url.searchParams.has('mode')) return new Response(null, { status: 503 });
+      expect((await req.formData()).get('extra')).toBe('');
+      return Response.json({ id: 42 });
+    } });
+    try {
+      setGlobalOptions({ version: '23.0' });
+      const client = new ZentaoClient(server.url.href);
+      await request('file/create', { file: new Blob(['note']), objectType: 'bug', objectID: 207, extra: '' }, {
+        client, forceRefreshConfig: true, skipVersionCheckOnConfigError: true,
+      });
+      expect(urls.map(url => url.pathname + url.search)).toEqual(['/?mode=getconfig', '/api.php/v2/files']);
+    } finally { server.stop(true); }
+  });
+
   test('defaults multipart extra to editor and honors explicit values and data precedence', async () => {
     const forms: FormData[] = [];
     const server = createMockServer(async req => {

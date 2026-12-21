@@ -206,12 +206,15 @@ Node.js/Bun 可以直接把本地文件路径交给高阶 `request()`；SDK 会�
 ```ts
 const uploaded = await request('file/create', {
   file: '/tmp/zentao-api-upload.txt',
+  extra: '',
   objectType: 'story',
   objectID: 1,
 });
 
 console.log(uploaded.data?.id, uploaded.data?.url);
 ```
+
+普通附件请指定 `extra: ''`、`objectType` 和 `objectID`。在支持批次绑定的禅道版本上，SDK 为每次这样的上传单独生成 `uid`，避免同一会话随后保存其他对象时改变附件归属。省略 `extra` 时仍默认为 `'editor'`。
 
 单个本地文件或 Blob 默认限制为 50 MiB；可通过单次调用选项 `maxUploadBytes` 调整。
 
