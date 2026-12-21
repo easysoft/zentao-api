@@ -14,11 +14,13 @@
 | [ApiListResponse](interfaces/ApiListResponse.md) | 禅道 API 列表响应结构。 |
 | [ApiResponse](interfaces/ApiResponse.md) | 禅道 API 通用响应结构，允许携带任意业务字段。 |
 | [ClientRequestOptions](interfaces/ClientRequestOptions.md) | `ZentaoClient.request()` 的单次请求选项。 |
+| [CreateFileLinkOptions](interfaces/CreateFileLinkOptions.md) | 用站点配置生成禅道页面链接。生成链接需要路由配置，无法跳过配置读取错误。 |
 | [CreateLinkOptions](interfaces/CreateLinkOptions.md) | 创建禅道页面链接的参数。参数名和参数值由调用方按需 URL 编码，SDK 不二次编码。 |
 | [DataRecordFilter](interfaces/DataRecordFilter.md) | 单条过滤条件，字段名支持 `.` 访问子字段。 |
 | [DataRecordFilterGroup](interfaces/DataRecordFilterGroup.md) | 一组过滤条件，组内按 `operator` 组合；多组之间按 AND 组合。 |
 | [DefineModulesOptions](interfaces/DefineModulesOptions.md) | [defineModules](functions/defineModules.md) 的选项。 |
 | [ExportRegistryOptions](interfaces/ExportRegistryOptions.md) | [exportRegistry](functions/exportRegistry.md) 的选项。 |
+| [FileContent](interfaces/FileContent.md) | 已核对的附件元数据及指定格式的内容。 |
 | [FileCreateResult](interfaces/FileCreateResult.md) | `request("file/create")` 归一化后的结果。 |
 | [FileHandlingOptions](interfaces/FileHandlingOptions.md) | 高阶请求的 HTML 图片处理配置；单次请求优先于全局选项。 |
 | [FileReference](interfaces/FileReference.md) | HTML 图片中的文件引用；路径和名称已解码 HTML 实体。 |
@@ -44,7 +46,10 @@
 | [ParseLinkOptions](interfaces/ParseLinkOptions.md) | 解析禅道页面链接的选项。 |
 | [ProcessListOptions](interfaces/ProcessListOptions.md) | [processData](functions/processData.md) 处理列表时的选项；执行顺序为 转换 → 过滤 → 搜索 → 排序 → 限制数量 → 摘取。 |
 | [ProcessSingleOptions](interfaces/ProcessSingleOptions.md) | [processData](functions/processData.md) 处理单条对象时的选项；执行顺序为 转换 → 摘取。 |
+| [ReadFileOptions](interfaces/ReadFileOptions.md) | 读取任意附件，支持与 [resolveFileReference](functions/resolveFileReference.md) 相同的文档和传输选项。 |
 | [RequestOptions](interfaces/RequestOptions.md) | 高阶 `request("moduleName")` / `request("moduleName/methodName")` / `request("moduleName/<objectID>")` 的单次调用选项。 |
+| [ResolvedFileReference](interfaces/ResolvedFileReference.md) | 已核对附件 ID 和文档图片归属的元数据。省略服务端存储路径。 |
+| [ResolveFileReferenceOptions](interfaces/ResolveFileReferenceOptions.md) | 附件查询选项。版本检查、超时和助手标记沿用高阶请求的默认值。 |
 | [ResponseData](interfaces/ResponseData.md) | 高阶 `request()` 归一化后的返回数据。 |
 | [ServerConfig](interfaces/ServerConfig.md) | 禅道 `?mode=getconfig` 返回的服务端配置。 |
 | [WorkHourSettings](interfaces/WorkHourSettings.md) | 禅道系统的工时设置。 |
@@ -69,7 +74,9 @@
 | [ExportedModuleDefinition](type-aliases/ExportedModuleDefinition.md) | 导出的模块定义。 |
 | [FileBindingOptions](type-aliases/FileBindingOptions.md) | 附件绑定能力查询使用的版本和配置读取选项。显式 version 优先于全局版本，forceRefreshConfig 优先使用站点实际版本。 |
 | [FileCreateParams](type-aliases/FileCreateParams.md) | `request("file/create")` 的参数。 |
+| [FileReferenceSource](type-aliases/FileReferenceSource.md) | ID、链接或本地解析结果。传入已解析的引用时，ID 均属于当前客户端的站点。 |
 | [FileResolver](type-aliases/FileResolver.md) | HTML 图片解析器。函数可异步执行；映射依次按路径和文件名查找自身属性。 映射的字符串值以命中的 key 为文件名。未命中、抛错或返回无效来源时按 [FileHandlingOptions.continueOnFileResolveError](interfaces/FileHandlingOptions.md#property-continueonfileresolveerror) 处理。 |
+| [FileResponseType](type-aliases/FileResponseType.md) | 文件内容的返回格式。 |
 | [FileUploadSource](type-aliases/FileUploadSource.md) | 高阶 `request()` 可接受的文件输入。 |
 | [HttpMethod](type-aliases/HttpMethod.md) | SDK 支持的 HTTP 方法。 |
 | [LinkProfile](type-aliases/LinkProfile.md) | 链接处理只使用站点地址与服务器配置，无需账号或 Token。 |
@@ -90,6 +97,7 @@
 | [ModuleActionType](type-aliases/ModuleActionType.md) | 模块动作类型：基础 CRUD 或自定义动作。 |
 | [ModuleName](type-aliases/ModuleName.md) | 内置模块名称，同时允许用户扩展自定义模块名。 |
 | [ObjectProp](type-aliases/ObjectProp.md) | 禅道对象的字段定义。 |
+| [ParsedFileReference](type-aliases/ParsedFileReference.md) | 普通附件按数字 ID 定位，协同文档图片由文档 ID 和 GID 共同定位。 |
 | [RequestParamsFor](type-aliases/RequestParamsFor.md) | 根据内置请求名推导出的参数类型。字段细节以运行时 registry 为准，这里保持可扩展。 |
 | [RequestProcessOptions](type-aliases/RequestProcessOptions.md) | - |
 | [RequestResultFor](type-aliases/RequestResultFor.md) | 根据内置请求名推导出的 `ResponseData.data` 类型。 |
@@ -112,6 +120,7 @@
 | Function | Description |
 | ------ | ------ |
 | [addProfile](functions/addProfile.md) | 添加或覆盖一个本地 profile，并把它设置为当前使用的 profile。 |
+| [createFileLink](functions/createFileLink.md) | 校验当前站点的附件并生成读取或下载链接。只查询文件信息和路由配置，不读取文件内容。 read 使用附件实际扩展名，download 使用 html 视图。输出不携带调用方的查询参数或登录凭据。 |
 | [createLink](functions/createLink.md) | 根据 profile 的服务器配置创建禅道页面链接，同步执行且不访问存储或网络。 |
 | [defineModuleActions](functions/defineModuleActions.md) | 为已存在的模块追加或覆盖动作。 |
 | [defineModules](functions/defineModules.md) | 注册或扩展模块定义。 |
@@ -132,13 +141,16 @@
 | [getProfileKey](functions/getProfileKey.md) | 根据 profile 的账号和禅道站点地址生成稳定 key。 |
 | [isModuleName](functions/isModuleName.md) | 判断模块名是否已注册。 |
 | [iteratePages](functions/iteratePages.md) | 按需读取列表，从指定页码（默认 1）开始，每次迭代请求一页。退出循环即停止取页。 每页沿用 [request](functions/request.md) 的本地处理选项，筛选后为空的页也会交付。是否翻页依据服务端 pager。 |
+| [parseFileReference](functions/parseFileReference.md) | 解析数字 ID、`file:ID`、禅道读取与下载链接或协同文档的 `file-ajaxQuery` 图片地址。此函数不发送请求。 |
 | [parseFileUrl](functions/parseFileUrl.md) | 解析禅道附件的读取或下载路由。路径式链接可附带普通查询参数。 用查询参数指定路由时，模块、方法和文件 ID 必须唯一，且不能与路径路由混用。 |
 | [parseLink](functions/parseLink.md) | 解析禅道页面链接，同步执行且不读取浏览器当前位置、存储或网络。 |
 | [pickFields](functions/pickFields.md) | 对列表中的每条对象摘取指定字段。 |
 | [pickFieldsSingle](functions/pickFieldsSingle.md) | 从单条对象中摘取指定字段，支持通过 `.` 访问子字段，保留嵌套结构。 |
 | [processData](functions/processData.md) | 处理单条对象：按 转换 → 摘取 的顺序执行。 |
+| [readFile](functions/readFile.md) | 读取当前站点的附件或协同文档图片。先校验 file/read 的版本要求，再解析归属并按数字 ID 读取内容。 |
 | [readImageFile](functions/readImageFile.md) | 从当前禅道站点读取图片附件。路径中有图片后缀时直接调用 file/read。 无后缀的读取链接和数字 ID 先通过 file/get 取得扩展名，缺少扩展名时取文件标题的后缀。 |
 | [request](functions/request.md) | 按模块名或模块动作名请求禅道 API。 |
+| [resolveFileReference](functions/resolveFileReference.md) | 按附件 ID、链接或协同文档图片引用查询当前站点的文件信息，不读取文件内容。 文档复制后 GID 可能重复，先核对文档和 GID，必要时按目标文档内的图片标题查询并再次核对。 |
 | [searchData](functions/searchData.md) | 对列表做大小写不敏感的模糊匹配。 |
 | [setGlobalOptions](functions/setGlobalOptions.md) | 以浅合并的方式更新全局选项。 |
 | [sortData](functions/sortData.md) | 对列表排序，返回新数组（不修改入参）。 |

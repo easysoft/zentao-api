@@ -30,6 +30,10 @@
         "link": "/reference/interfaces/ClientRequestOptions.md"
       },
       {
+        "text": "CreateFileLinkOptions",
+        "link": "/reference/interfaces/CreateFileLinkOptions.md"
+      },
+      {
         "text": "CreateLinkOptions",
         "link": "/reference/interfaces/CreateLinkOptions.md"
       },
@@ -48,6 +52,10 @@
       {
         "text": "ExportRegistryOptions",
         "link": "/reference/interfaces/ExportRegistryOptions.md"
+      },
+      {
+        "text": "FileContent",
+        "link": "/reference/interfaces/FileContent.md"
       },
       {
         "text": "FileCreateResult",
@@ -150,8 +158,20 @@
         "link": "/reference/interfaces/ProcessSingleOptions.md"
       },
       {
+        "text": "ReadFileOptions",
+        "link": "/reference/interfaces/ReadFileOptions.md"
+      },
+      {
         "text": "RequestOptions",
         "link": "/reference/interfaces/RequestOptions.md"
+      },
+      {
+        "text": "ResolvedFileReference",
+        "link": "/reference/interfaces/ResolvedFileReference.md"
+      },
+      {
+        "text": "ResolveFileReferenceOptions",
+        "link": "/reference/interfaces/ResolveFileReferenceOptions.md"
       },
       {
         "text": "ResponseData",
@@ -236,8 +256,16 @@
         "link": "/reference/type-aliases/FileCreateParams.md"
       },
       {
+        "text": "FileReferenceSource",
+        "link": "/reference/type-aliases/FileReferenceSource.md"
+      },
+      {
         "text": "FileResolver",
         "link": "/reference/type-aliases/FileResolver.md"
+      },
+      {
+        "text": "FileResponseType",
+        "link": "/reference/type-aliases/FileResponseType.md"
       },
       {
         "text": "FileUploadSource",
@@ -320,6 +348,10 @@
         "link": "/reference/type-aliases/ObjectProp.md"
       },
       {
+        "text": "ParsedFileReference",
+        "link": "/reference/type-aliases/ParsedFileReference.md"
+      },
+      {
         "text": "RequestParamsFor",
         "link": "/reference/type-aliases/RequestParamsFor.md"
       },
@@ -378,6 +410,10 @@
       {
         "text": "addProfile",
         "link": "/reference/functions/addProfile.md"
+      },
+      {
+        "text": "createFileLink",
+        "link": "/reference/functions/createFileLink.md"
       },
       {
         "text": "createLink",
@@ -460,6 +496,10 @@
         "link": "/reference/functions/iteratePages.md"
       },
       {
+        "text": "parseFileReference",
+        "link": "/reference/functions/parseFileReference.md"
+      },
+      {
         "text": "parseFileUrl",
         "link": "/reference/functions/parseFileUrl.md"
       },
@@ -480,12 +520,20 @@
         "link": "/reference/functions/processData.md"
       },
       {
+        "text": "readFile",
+        "link": "/reference/functions/readFile.md"
+      },
+      {
         "text": "readImageFile",
         "link": "/reference/functions/readImageFile.md"
       },
       {
         "text": "request",
         "link": "/reference/functions/request.md"
+      },
+      {
+        "text": "resolveFileReference",
+        "link": "/reference/functions/resolveFileReference.md"
       },
       {
         "text": "searchData",

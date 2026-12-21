@@ -219,7 +219,10 @@ const result = await request("file/delete", {
 
 ### 查询参数
 
-无查询参数。
+| 参数 | 类型 | 必填 | 默认值 | 说明 |
+| --- | --- | --- | --- | --- |
+| `objectType` | string | 否 |  | 按 GID 查询时优先匹配的所属对象类型 |
+| `objectID` | number | 否 |  | 按 GID 查询时优先匹配的所属对象 ID，仍需核对返回的文件归属 |
 
 ### 请求体
 
@@ -237,12 +240,14 @@ const result = await request("file/delete", {
 import { request } from 'zentao-api';
 
 const result = await request("file/get", {
-  "fileID": 1
+  "fileID": 1,
+  "objectType": "<string>",
+  "objectID": 1
 });
 ```
 ## 读取附件内容
 
-默认返回 ArrayBuffer；stream=1 返回 Base64 字符串。两种模式均完整载入内存，大文件流式读取可使用底层客户端的 responseType: response。
+默认返回 ArrayBuffer，stream=1 返回 Base64 字符串。两种模式均完整载入内存，大文件可使用 readFile 的 responseType: response 获取流。
 
 - SDK 调用：`request("file/read", params)`
 - HTTP：`GET /files/{fileID}/read`

@@ -15,6 +15,7 @@ SDK 已知错误码到默认消息的映射表。
 | ------ | ------ | ------ |
 | <a id="property-e_aborted"></a> `E_ABORTED` | `"Request was aborted."` | `'Request was aborted.'` |
 | <a id="property-e_api_failed"></a> `E_API_FAILED` | `"ZenTao API returned failure: {message}"` | `'ZenTao API returned failure: {message}'` |
+| <a id="property-e_file_reference_mismatch"></a> `E_FILE_REFERENCE_MISMATCH` | `"The returned file does not match the requested attachment or document image."` | `'The returned file does not match the requested attachment or document image.'` |
 | <a id="property-e_file_resolve_failed"></a> `E_FILE_RESOLVE_FAILED` | `"Failed to resolve HTML file reference: {path}"` | `'Failed to resolve HTML file reference: {path}'` |
 | <a id="property-e_file_save_unconfirmed"></a> `E_FILE_SAVE_UNCONFIRMED` | `"The server did not confirm the object save for this upload batch."` | `'The server did not confirm the object save for this upload batch.'` |
 | <a id="property-e_file_session_changed"></a> `E_FILE_SESSION_CHANGED` | `"The client login changed during the image upload batch."` | `'The client login changed during the image upload batch.'` |
