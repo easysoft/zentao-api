@@ -135,7 +135,11 @@ function resolvePathValues(
   // 对象 ID 可来自 `id`、`{module}ID` 或路径中的 `xxxID` 占位符。
   const idParamName = pathParamNames.find((key) => key.endsWith('ID') && key !== 'scopeID');
   const idValue = params.id ?? params[`${moduleName}ID`] ?? (idParamName ? params[idParamName] : undefined);
-  const idNumber = idValue === undefined ? Number.NaN : Number(idValue);
+  // file/get also accepts opaque Base64 identifiers. Only decimal digits denote a file ID.
+  const isGid = moduleName === 'file' && action.name === 'get' && idParamName === 'fileID'
+    && typeof idValue === 'string' && !/^\d+$/.test(idValue);
+  if (isGid) values.fileID = idValue;
+  const idNumber = idValue === undefined || isGid ? Number.NaN : Number(idValue);
   const id = Number.isNaN(idNumber) ? undefined : idNumber;
   if (idParamName && id !== undefined) {
     values[idParamName] = id;

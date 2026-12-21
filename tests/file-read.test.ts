@@ -141,15 +141,19 @@ test('file/get supports IDs, shorthand and encoded gids after reset', async () =
   for (const [name, params] of [
     ['file/get', { id: 42 }], ['file/get', { fileID: '42' }],
     ['file/42', { fileID: 99 }], ['file/get', { fileID: gid }],
+    ['file/get', { fileID: '1e03' }], ['file/get', { fileID: '+123' }], ['file/get', { fileID: '007' }],
   ] as const) {
     const response = await request(name, params, options);
     expect(response.data).toEqual(file);
     expect(response.pager).toBeUndefined();
   }
   expect(await request('file/get', { fileID: 42 }, { ...options, raw: true })).toEqual({ status: 'success', file });
-  expect(paths).toEqual(['/api.php/v2/files/42', '/api.php/v2/files/42', '/api.php/v2/files/42', `/api.php/v2/files/${encodeURIComponent(gid)}`, '/api.php/v2/files/42']);
+  expect(paths).toEqual([
+    '/api.php/v2/files/42', '/api.php/v2/files/42', '/api.php/v2/files/42', `/api.php/v2/files/${encodeURIComponent(gid)}`,
+    '/api.php/v2/files/1e03', '/api.php/v2/files/%2B123', '/api.php/v2/files/7', '/api.php/v2/files/42',
+  ]);
   await expect(request('file/get', {}, options)).rejects.toMatchObject({ code: 'E_MISSING_PARAM' });
-  expect(paths).toHaveLength(5);
+  expect(paths).toHaveLength(8);
   expect(exportRegistry().file.actions.find(action => action.name === 'get')?.resultGetter).toBe('file');
 });
 

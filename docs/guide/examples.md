@@ -266,7 +266,7 @@ await client.request('/files', {
 });
 ```
 
-查询附件元数据使用 `file/get`，最低版本为 `22.5 / biz13.5 / max8.5 / ipd5.5`：
+查询附件元数据使用 `file/get`，最低版本为 `22.5 / biz13.5 / max8.5 / ipd5.5`。`fileID` 可以是十进制 ID 或已编码的 GID。纯数字按 ID 处理，`1e03`、`+123` 等 GID 保留原值，由 SDK 编码路径参数。
 
 ```ts
 const attachment = await request('file/get', { fileID: 42 });
