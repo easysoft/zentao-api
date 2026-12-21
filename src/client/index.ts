@@ -25,6 +25,8 @@ const CONFIG_MAX_AGE = 24 * 60 * 60 * 1000;
 const ACTION_ASSISTANT_HEADER = 'ZenTao-Action-Assistant';
 /** @internal */
 export const captureFileSession = Symbol('captureFileSession');
+/** @internal */
+export const reserveFileBatch = Symbol('reserveFileBatch');
 
 function serializeActionAssistant(value: ActionAssistant): string {
   if (typeof value === 'string') return value;
@@ -166,6 +168,7 @@ export class ZentaoClient {
   /** 禅道 API v2 根地址，等于 `siteUrl + '/api.php/v2'`。 */
   readonly baseUrl: string;
   private token?: string;
+  private fileBatches?: Map<string, { target: string | symbol; claims: number }>;
   private readonly timeout?: number;
   private readonly insecure?: boolean;
   private readonly actionAssistant?: ActionAssistant;
@@ -197,6 +200,21 @@ export class ZentaoClient {
     this.timeout = options.timeout;
     this.insecure = options.insecure;
     this.actionAssistant = options.actionAssistant;
+  }
+
+  /** @internal Reserve an explicit batch before any uploads; only failed writes release their claim. */
+  [reserveFileBatch](uid: string, target: string | symbol): () => void {
+    this.fileBatches ??= new Map();
+    const batches = this.fileBatches;
+    const batch = batches.get(uid) ?? { target, claims: 0 };
+    if (batch.target !== target) {
+      throw new ZentaoError('E_INVALID_PARAM', { param: 'uid', value: 'An upload batch can only belong to one object.' });
+    }
+    batch.claims++;
+    batches.set(uid, batch);
+    return () => {
+      if (--batch.claims === 0) batches.delete(uid);
+    };
   }
 
   /** @internal Check that uploads and their object save still use the same Token. */
@@ -483,6 +501,7 @@ export class ZentaoClient {
       });
       profileKey = profile.key;
     }
+    if (this.token !== response.token) this.fileBatches = undefined;
     this.token = response.token;
     this.profileKey = profileKey;
     return response.token;

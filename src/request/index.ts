@@ -19,13 +19,18 @@ import type { BuiltinActionMeta, BuiltinModuleName } from '../modules/generated.
 import { explicitBodyFieldSource, parseRequestData, resolveActionRequest } from '../modules/resolve.js';
 import { isRecord } from '../utils/object.js';
 import { prepareActionBody } from './prepare-body.js';
-import { HtmlFileRequest, isolateAttachment, setFileUid } from './html-file-request.js';
+import { claimFileUid, HtmlFileRequest, isolateAttachment, setFileUid } from './html-file-request.js';
 import { renderExplicitMarkdown } from './markdown.js';
 import { assertListPage, setIterationPage, type PageCursor } from './pagination.js';
 import { normalizeResponse, stringifyMessage } from './response.js';
 import { resolveRequestVersion } from './version.js';
+import { captureFileSession } from '../client/index.js';
 import { classifyWriteError, trackWrite, type WriteAttempt } from '../client/write-attempt.js';
 import { classifyWriteReceipt, readFileReceipt } from './write-outcome.js';
+
+interface RequestAttempt extends WriteAttempt {
+  releaseFileBatch?: () => void;
+}
 
 type BuiltinActionName<M extends BuiltinModuleName> = Extract<keyof BuiltinActionMeta[M], string>;
 type BuiltinListRequestName = BuiltinModuleName;
@@ -190,7 +195,7 @@ export async function request<T = unknown>(
   params: Record<string, unknown> = {},
   options: RequestOptions = {},
 ): Promise<unknown> {
-  const attempt: WriteAttempt = {};
+  const attempt: RequestAttempt = {};
   try {
     return await requestInternal<T>(name, params, options, { attempt });
   } catch (error) {
@@ -202,6 +207,7 @@ export async function request<T = unknown>(
     Object.defineProperty(failure, 'cause', { value: error, configurable: true });
     throw Object.assign(failure, { writeOutcome: attempt.outcome });
   } finally {
+    if (attempt.outcome === 'not-sent' || attempt.outcome === 'rejected') attempt.releaseFileBatch?.();
     if (attempt.outcome && options.onWriteOutcome) {
       try { await options.onWriteOutcome(attempt.outcome); } catch { /* notification only */ }
     }
@@ -242,7 +248,7 @@ export async function requestInternal<T = unknown>(
     responseType?: ClientResponseType;
     prepareRichText?: boolean;
     checkSession?: () => void;
-    attempt?: WriteAttempt;
+    attempt?: RequestAttempt;
     cursor?: PageCursor;
   },
 ): Promise<unknown> {
@@ -305,6 +311,8 @@ export async function requestInternal<T = unknown>(
   const flatUid = isUpload && command.query?.uid !== undefined ? command.query.uid : command.params.uid;
   const explicitUid = command.data?.uid !== undefined ? command.data.uid : flatUid;
   const uid = isWrite && explicitUid !== undefined ? setFileUid(command, explicitUid, version) : undefined;
+  if (write && uid) write.releaseFileBatch = claimFileUid(client, command, uid);
+  if (isUpload && uid) checkSession ??= client[captureFileSession]();
   if (isUpload && explicitUid === undefined) await isolateAttachment(command, version);
   const files = prepareRichText && isWrite && !isUpload ? new HtmlFileRequest(command, {
     client, version, ...transportOptions,

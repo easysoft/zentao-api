@@ -220,11 +220,11 @@ describe('HTML file references in high-level requests', () => {
     const h = setup();
     const content = '<img src="/zentao/file-read-42.png">';
     for (const params of [
-      { uid: 'pre-uploads', content },
-      { uid: 'unused', data: { uid: 'pre-uploads', content } },
-      { uid: 'unused', data: JSON.stringify({ uid: 'pre-uploads', content }) },
+      { uid: 'pre-flat', content },
+      { uid: 'unused', data: { uid: 'pre-body', content } },
+      { uid: 'unused', data: JSON.stringify({ uid: 'pre-json', content }) },
     ]) await request('article/create', params);
-    expect(h.objects().map(call => data(call))).toEqual(Array(3).fill({ uid: 'pre-uploads', content }));
+    expect(h.objects().map(call => data(call))).toEqual(['pre-flat', 'pre-body', 'pre-json'].map(uid => ({ uid, content })));
     expect(h.uploads()).toHaveLength(0);
   });
 
@@ -279,6 +279,99 @@ describe('HTML file references in high-level requests', () => {
     expect(h.calls.map(call => call.path)).toEqual(['/files', '/files', '/articles/7']);
     expect(h.uploads().map(call => call.options.query?.uid)).toEqual(['manual_43', 'manual_43']);
     expect(data(h.objects()[0])).toEqual({ uid: 'manual_43', content: '<img src="/file-read-42.png"><img src="/file-read-43.png">' });
+  });
+
+  test('rejects an explicit batch shared by different owners before uploading or saving', async () => {
+    const h = setup();
+    const uid = 'ordinary';
+    const params = { uid, file: blob(), extra: '', objectType: 'bug', objectID: 7 };
+    await request('file/create', params);
+    const conflict = { code: 'E_INVALID_PARAM', params: { param: 'uid' }, writeOutcome: 'not-sent' };
+    await expect(request('file/create', { ...params, objectID: 8 })).rejects.toMatchObject(conflict);
+    await expect(request('article/update', { id: 7, data: { uid, content: '<img src="new">' } }, {
+      fileResolver: { new: { blob: blob() } },
+    })).rejects.toMatchObject(conflict);
+    await request('bug/update', { bugID: 7, uid, steps: 'Same owner' });
+    expect(h.calls.map(call => call.path)).toEqual(['/files', '/bugs/7']);
+    expect(data(h.objects()[0]).uid).toBe(uid);
+  });
+
+  test('distinguishes document and library IDs within the same module', async () => {
+    const h = setup();
+    const uid = 'doc-batch';
+    await request('file/create', { file: blob(), objectType: 'doc', objectID: 7, extra: '', uid });
+    await expect(request('doc/updateLib', { libID: 7, name: 'Library', uid }))
+      .rejects.toMatchObject({ code: 'E_INVALID_PARAM', writeOutcome: 'not-sent' });
+    await request('doc/update', { docID: 7, title: 'Document', content: 'Text', uid });
+    expect(h.calls.map(call => call.path)).toEqual(['/files', '/doc/docs/7']);
+  });
+
+  test('an editor batch can be claimed by only one concurrent save and only one creation', async () => {
+    const h = setup();
+    const uid = 'editor-batch';
+    await request('file/create', { uid, file: blob() });
+    const results = await Promise.allSettled([7, 8].map(id => request('article/update', { id, uid, content: 'Image' })));
+    expect(results.filter(result => result.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find(result => result.status === 'rejected')?.reason).toMatchObject({
+      code: 'E_INVALID_PARAM', writeOutcome: 'not-sent',
+    });
+    expect(h.objects()).toHaveLength(1);
+    await request('article/create', { uid: 'new-article', content: 'First' });
+    await expect(request('article/create', { uid: 'new-article', content: 'Second' }))
+      .rejects.toMatchObject({ code: 'E_INVALID_PARAM', writeOutcome: 'not-sent' });
+    expect(h.objects()).toHaveLength(2);
+  });
+
+  test('a failed upload releases only its own claim on a shared object batch', async () => {
+    const h = setup();
+    const params = { uid: 'same-owner', objectType: 'bug', objectID: 7, extra: '' };
+    const oversize = request('file/create', { ...params, file: blob() }, { maxUploadBytes: 1 });
+    await Promise.all([
+      request('file/create', { ...params, file: blob() }),
+      expect(oversize).rejects.toMatchObject({ code: 'E_UPLOAD_FILE_TOO_LARGE', writeOutcome: 'not-sent' }),
+    ]);
+    await expect(request('bug/update', { id: 8, uid: params.uid, steps: 'Unrelated' }))
+      .rejects.toMatchObject({ code: 'E_INVALID_PARAM', writeOutcome: 'not-sent' });
+    expect(h.calls).toHaveLength(1);
+  });
+
+  test('a direct upload must still use the session that reserved its batch', async () => {
+    const h = setup(call => {
+      if (call.path === '/users/login') return { status: 'success', token: 'other-session' };
+    });
+    setGlobalOptions({ persistProfiles: false });
+    spyOn(h.client, 'fetch').mockResolvedValue(config);
+    let login: Promise<string> | undefined;
+    const file = {
+      get path() {
+        // Change the session while the SDK is reading the local file for the multipart body.
+        login ??= h.client.login('another-user', 'test-password');
+        return import.meta.path;
+      },
+    };
+    const uid = 'upload-in-progress';
+    await expect(request('file/create', { file, objectType: 'bug', objectID: 7, uid, extra: '' }))
+      .rejects.toMatchObject({ code: 'E_FILE_SESSION_CHANGED', writeOutcome: 'not-sent' });
+    await login;
+    await request('article/update', { id: 8, uid });
+    expect(h.calls.map(call => call.path)).toEqual(['/users/login', '/articles/8']);
+  });
+
+  test('releases a rejected batch, keeps an uncertain owner and isolates client logins', async () => {
+    const h = setup(call => {
+      if (call.path === '/articles/1') return { status: 'fail', message: 'Rejected' };
+      if (call.path === '/articles/2') throw new ZentaoError('E_TIMEOUT');
+      if (call.path === '/users/login') return { status: 'success', token: 'next-login' };
+    });
+    const uid = 'retry-batch';
+    await request('article/update', { id: 1, uid });
+    await expect(request('article/update', { id: 2, uid })).rejects.toMatchObject({ writeOutcome: 'unknown' });
+    await expect(request('article/update', { id: 3, uid })).rejects.toMatchObject({ writeOutcome: 'not-sent' });
+    setGlobalOptions({ persistProfiles: false });
+    spyOn(h.client, 'fetch').mockResolvedValue(config);
+    await h.client.login('another-user', 'test-password');
+    await request('article/update', { id: 3, uid });
+    expect(h.calls.map(call => call.path)).toEqual(['/articles/1', '/articles/2', '/users/login', '/articles/3']);
   });
 
   test('autoFill never copies a prior upload batch into a new save', async () => {

@@ -1,4 +1,4 @@
-import { captureFileSession, type ZentaoClient } from '../client/index.js';
+import { captureFileSession, reserveFileBatch, type ZentaoClient } from '../client/index.js';
 import { ZentaoError } from '../misc/errors.js';
 import { importNodeModule, isNodeRuntime } from '../misc/environment.js';
 import { assertSupportedVersion } from '../misc/zentao-version.js';
@@ -61,6 +61,23 @@ export function setFileUid(command: ModuleActionRequest, value: unknown, version
     command.data = { ...command.data, uid: value };
   }
   return value;
+}
+
+// An unbound pre-upload has no target yet. A create route can contain parent IDs, never the new object's ID.
+export function claimFileUid(client: ZentaoClient, command: ModuleActionRequest, uid: string): (() => void) | undefined {
+  const { module, action, data } = command;
+  if (module === 'file' && action.name === 'create') {
+    const id = positiveID(data?.objectID);
+    if (typeof data?.objectType !== 'string' || !data.objectType || !id) return;
+    return client[reserveFileBatch](uid, `${data.objectType}/${id}`);
+  }
+  if (action.type === 'create') return client[reserveFileBatch](uid, Symbol(module));
+  const id = positiveID(command.id);
+  if (!id) return;
+  // A subresource update such as doc/updateLib may have no result type and the same ID as a document.
+  const type = resolveResultObjectType(action.resultObjectType, command.params, {})
+    ?? (action.type === 'update' && action.name !== 'update' ? `${module}/${action.name}` : module);
+  return client[reserveFileBatch](uid, `${type}/${id}`);
 }
 
 // A directly attached file must not join the session's default batch for later object saves.
