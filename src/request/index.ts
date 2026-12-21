@@ -347,7 +347,7 @@ export async function requestInternal<T = unknown>(
     // A custom transport may send a write even when it throws without a receipt.
     if (write) write.phase = command.action.request ? 'custom' : 'dispatching';
     raw = command.action.request
-      ? await command.action.request(trackWrite({ request: command, ...requestOptions, client, options }, write))
+      ? await command.action.request(trackWrite({ request: command, ...requestOptions, client, options, version }, write))
       : await client.request(command.path, trackWrite({
         method,
         query: command.query,

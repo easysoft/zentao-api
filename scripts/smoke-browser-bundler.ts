@@ -103,6 +103,7 @@ try {
     assert(filename === 'hello.txt' && !data.bodyUsed && await data.text() === 'hello', `${bundler}: readFile lost a built-in override.`);
   }
 
+  const legacyBytes = Uint8Array.from({ length: 100_001 }, (_, index) => index % 256);
   let receivedBody: unknown;
   let receivedToken: string | undefined;
   let receivedAssistant: string | null = null;
@@ -146,6 +147,10 @@ try {
       if (new URL(_url).pathname === '/api.php/v2/files/1/read') {
         return Promise.resolve(new Response(new URL(_url).searchParams.get('stream') === '1'
           ? 'AP/DKA==' : new Uint8Array([0, 255, 195, 40])));
+      }
+      if (new URL(_url).pathname === '/api.php/v2/files/1/download') {
+        assert(!new URL(_url).search, 'Legacy file downloads must not send stream.');
+        return Promise.resolve(new Response(legacyBytes, { headers: { 'Content-Type': 'application/octet-stream' } }));
       }
       return Promise.resolve(Response.json({ status: 'success' }));
     },
@@ -207,6 +212,10 @@ try {
   });
   assert(receivedToken === undefined && download.fileID === 1 && !download.data.bodyUsed, 'Tokenless document download failed.');
   assert(Array.from(new Uint8Array(await download.data.arrayBuffer())).join(',') === '0,255,195,40', 'Browser stream changed bytes.');
+
+  api.setGlobalOptions({ version: '22.7' });
+  const legacy = await api.request('file/read', { fileID: 1, stream: 1 }, { client });
+  assert(legacy.data === Buffer.from(legacyBytes).toString('base64'), 'Browser legacy download changed Base64 across chunk boundaries.');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

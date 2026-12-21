@@ -170,7 +170,7 @@ const raw = await request('product/list', {}, { raw: true });
 
 ### 读取附件
 
-`readFile()` 可直接读取数字 ID、`file:ID`、本站读取或下载链接，以及协同文档的图片链接。它先核对附件元数据，再通过 `file/read` 获取内容，要求禅道 `23.0 / biz14.0 / max9.0 / ipd6.0` 或更高版本。
+`readFile()` 支持数字 ID、`file:ID`、本站读取或下载链接（含 Bug 正文截图）和协同文档图片链接。最低版本为 `22.5 / biz14.0 / max9.0 / ipd6.0`。开源版 22.5～22.7 使用附件下载接口，需要附件下载权限。23.0 起使用附件读取接口。
 
 ```ts
 import { readFile, resolveFileReference } from 'zentao-api';

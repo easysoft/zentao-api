@@ -282,7 +282,9 @@ const sameAttachment = await request('file/42');
 // fileID 也接受既有 Base64 编码 gid，按原值传入，由 SDK 编码路径段。
 ```
 
-禅道 `23.0 / biz14.0 / max9.0 / ipd6.0` 起，可用 `readFile` 一次取得附件元数据和内容。默认的 `data` 是 `ArrayBuffer`。浏览器可选择 `Blob`，需要纯 Base64 文本时选择 `base64`。这三种模式都会将完整内容载入内存。
+禅道 `22.5 / biz14.0 / max9.0 / ipd6.0` 起，可用 `readFile` 一次取得附件元数据和内容。默认的 `data` 是 `ArrayBuffer`。浏览器可选择 `Blob`，需要纯 Base64 文本时选择 `base64`。这三种模式都会将完整内容载入内存。
+
+开源版 22.5～22.7 使用 `GET /files/{fileID}/download`，沿用客户端的 Token，需要附件下载权限。指定 `responseType: 'base64'` 或 `stream: 1` 时，SDK 在本地转换为 Base64。23.0 起使用 `GET /files/{fileID}/read`。两种接口都支持读取 Bug 正文中的本站图片。
 
 ```ts
 import { readFile } from 'zentao-api';
@@ -290,6 +292,7 @@ import { readFile } from 'zentao-api';
 const report = await readFile('file:42', { client });
 console.log(report.filename, report.contentType, report.data.byteLength);
 
+const screenshot = await readFile('file-read-42.png', { client });
 const download = await readFile('file-download-42.html', { client, responseType: 'blob' });
 const text = await readFile(42, { client, responseType: 'base64' });
 ```
@@ -309,7 +312,7 @@ console.log(base64.data); // Base64 字符串
 
 `stream` 默认为 `0`，也接受字符串 `"0"`、`"1"`。静态结果类型为 `ArrayBuffer | string`；`raw: true` 直接返回内容。两种模式都完整载入内存，HTTP 错误沿用 `E_HTTP_ERROR`，错误正文保留在 `details.body`。
 
-也可以通过底层客户端选择响应类型；`/files/42` 返回元数据，`/files/42/read` 返回文件内容：
+如果旧版下载接口返回 JSON 消息或登录页，SDK 会抛出 `E_API_FAILED`。使用底层客户端时需自行选择接口和响应类型。以下示例适用于开源版 23.0 及以上：
 
 ```ts
 const bytes = await client.request('/files/42/read', {

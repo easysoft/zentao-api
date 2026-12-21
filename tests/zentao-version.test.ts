@@ -11,6 +11,7 @@ const oldVersions = ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'];
 const testtaskVersions = ['22.2', 'biz13.2', 'max8.2', 'ipd5.2'];
 const newVersions = ['22.5', 'biz13.5', 'max8.5', 'ipd5.5'];
 const latestVersions = ['22.7', 'biz13.7', 'max8.7', 'ipd5.7'];
+const fileReadVersions = ['22.5', 'biz14.0', 'max9.0', 'ipd6.0'];
 const version23 = ['23.0', 'biz14.0', 'max9.0', 'ipd6.0'];
 
 afterEach(() => {
@@ -110,7 +111,8 @@ describe('ZenTao versions and registry filtering', () => {
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(testtaskVersions))).toHaveLength(2);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(newVersions))).toHaveLength(124);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(latestVersions))).toHaveLength(134);
-    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(version23))).toHaveLength(3);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(fileReadVersions))).toHaveLength(1);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(version23))).toHaveLength(2);
     expect(getModule('db')!.actions.every(action => JSON.stringify(action.minVersion)
       === JSON.stringify(latestVersions))).toBe(true);
     for (const [moduleName, actionName] of [['space', 'list'], ['repo', 'list'], ['repo', 'create'], ['product', 'repos'], ['my', 'createSSH']]) {
@@ -152,7 +154,7 @@ describe('ZenTao versions and registry filtering', () => {
         ['testtask', 'batchAssign', testtaskVersions, ['22.1', 'biz13.1', 'max8.1', 'ipd5.1']],
         ['setting', 'workHours', version23, latestVersions],
         ['my', 'profile', version23, latestVersions],
-        ['file', 'read', version23, latestVersions],
+        ['file', 'read', fileReadVersions, ['22.4', 'biz13.7', 'max8.7', 'ipd5.7']],
         ['file', 'update', newVersions, ['22.4', 'biz13.4', 'max8.4', 'ipd5.4']],
         ['file', 'get', newVersions, ['22.4', 'biz13.4', 'max8.4', 'ipd5.4']],
       ] as const) {

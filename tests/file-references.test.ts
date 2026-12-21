@@ -204,6 +204,33 @@ test('readFile reuses one forced version check and only reads the verified copy'
   expect(paths).toEqual(['/pm/', '/files/Zy1hYmM', '/files/0', '/files/42/read']);
 });
 
+test('readFile uses the detected legacy version throughout metadata lookup and download', async () => {
+  const bytes = Uint8Array.of(0, 128, 255, 1);
+  const client = serve((path, url, req) => {
+    if (url.searchParams.get('mode') === 'getconfig') return Response.json({ version: '22.6' });
+    expect(req.headers.get('Token')).toBe('file-token');
+    if (path === '/files/42') return Response.json({ file });
+    expect(url.search).toBe('');
+    return new Response(bytes, { headers: { 'Content-Disposition': 'attachment', 'Content-Type': 'application/octet-stream' } });
+  });
+  const options = { client, forceRefreshConfig: true };
+  const result = await readFile('file-read-42.png', options);
+  expect(result.filename).toBe(file.title);
+  expect(result.data).toEqual(bytes.buffer);
+  const blob = await readFile(42, { ...options, responseType: 'blob' });
+  expect(blob.data.type).toBe('image/png');
+  expect(await blob.data.arrayBuffer()).toEqual(bytes.buffer);
+  expect((await readFile(42, { ...options, responseType: 'base64' })).data).toBe('AID/AQ==');
+  expect(paths).toEqual(Array(3).fill(['/pm/', '/files/42', '/files/42/download']).flat());
+});
+
+test('readFile rejects a non-file response before exposing a legacy download stream', async () => {
+  setGlobalOptions({ version: '22.5' });
+  const client = serve(path => path === '/files/42' ? Response.json({ file }) : Response.json({ status: 'success' }));
+  await expect(readFile(42, { client, responseType: 'response' })).rejects.toMatchObject({ code: 'E_API_FAILED' });
+  expect(paths).toEqual(['/files/42', '/files/42/download']);
+});
+
 test('readFile keeps zero-byte files and unknown formats', async () => {
   const client = serve(path => path === '/files/42' ? Response.json({ file: { id: 42, size: 0 } }) : new Response(null));
   expect((await readFile(42, { client })).data.byteLength).toBe(0);
@@ -213,7 +240,7 @@ test('readFile keeps zero-byte files and unknown formats', async () => {
 
 test('readFile checks the selected format and file/read version before looking up any data', async () => {
   const client = serve(() => Response.json({ file }));
-  setGlobalOptions({ version: '22.5' });
+  setGlobalOptions({ version: '22.4' });
   await expect(readFile(42, { client, responseType: 'json' as never })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
   await expect(readFile(image, { client, skipVersionCheckOnConfigError: true })).rejects.toMatchObject({
     code: 'E_UNSUPPORTED_ZENTAO_VERSION', params: { action: 'file/read' },
@@ -229,7 +256,8 @@ test('readFile stops on ownership mismatch and propagates file/read HTTP failure
   expect(paths).toEqual(['/files/43', '/files/42', '/files/42/read']);
 });
 
-test('readFile forwards cancellation while fetching bytes', async () => {
+test.each(['22.7', '23.0'])('readFile forwards cancellation while fetching bytes on %s', async version => {
+  setGlobalOptions({ version });
   const controller = new AbortController();
   const client = serve(path => {
     if (path === '/files/42') return Response.json({ file });
@@ -237,20 +265,38 @@ test('readFile forwards cancellation while fetching bytes', async () => {
     return new Response('ignored');
   });
   await expect(readFile(42, { client, signal: controller.signal })).rejects.toMatchObject({ code: 'E_ABORTED' });
-  expect(paths).toEqual(['/files/42', '/files/42/read']);
+  expect(paths).toEqual(['/files/42', version === '22.7' ? '/files/42/download' : '/files/42/read']);
 });
 
-test('readFile returns a live, unconsumed Response and preserves status, headers and binary chunks', async () => {
+test('legacy buffered downloads distinguish a stalled body from external cancellation', async () => {
+  setGlobalOptions({ version: '22.7' });
+  const controller = new AbortController();
+  const client = serve(path => {
+    if (path === '/files/42') return Response.json({ file });
+    return new Response(new ReadableStream({
+      start(stream) {
+        stream.enqueue(Uint8Array.of(1));
+        if (paths.length === 4) setTimeout(() => controller.abort(), 30);
+      },
+    }), { headers: { 'Content-Type': 'application/octet-stream' } });
+  });
+  await expect(readFile(42, { client, timeout: 200 })).rejects.toMatchObject({ code: 'E_TIMEOUT' });
+  await expect(readFile(42, { client, signal: controller.signal, timeout: 2_000 })).rejects.toMatchObject({ code: 'E_ABORTED' });
+  expect(paths).toEqual(['/files/42', '/files/42/download', '/files/42', '/files/42/download']);
+});
+
+test.each(['22.7', '23.0'])('readFile returns a live, unconsumed Response with status, headers and binary chunks on %s', async version => {
+  setGlobalOptions({ version });
   let stream!: ReadableStreamDefaultController<Uint8Array>;
   const client = serve((path, url) => {
     if (path === '/files/42') return Response.json({ file });
-    expect(url.search).toBe('?stream=0');
+    expect(url.search).toBe(version === '22.7' ? '' : '?stream=0');
     return new Response(new ReadableStream<Uint8Array>({
       start(controller) {
         stream = controller;
         controller.enqueue(Uint8Array.of(0, 255));
       },
-    }), { status: 206, headers: { 'X-File': 'original' } });
+    }), { status: 206, headers: { 'X-File': 'original', 'Content-Disposition': 'attachment; filename="test.png"' } });
   });
   const result = await readFile('file-download-42.html', { client, responseType: 'response', timeout: 2_000 });
   expectTypeOf(result.data).toEqualTypeOf<Response>();
@@ -264,7 +310,7 @@ test('readFile returns a live, unconsumed Response and preserves status, headers
   stream.close();
   expect((await reader.read()).value).toEqual(Uint8Array.of(128));
   expect((await reader.read()).done).toBe(true);
-  expect(paths).toEqual(['/files/42', '/files/42/read']);
+  expect(paths).toEqual(['/files/42', version === '22.7' ? '/files/42/download' : '/files/42/read']);
 });
 
 test('signal and timeout continue to govern a download after headers arrive', async () => {

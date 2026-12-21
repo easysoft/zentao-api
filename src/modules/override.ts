@@ -9,7 +9,7 @@ import { assertListPage, pagerNumber } from '../request/pagination.js';
 import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
 import { captureFileSession } from '../client/index.js';
 import { asTransportError, ZentaoError } from '../misc/errors.js';
-import { VERSION_23_MINIMUMS } from '../misc/zentao-version.js';
+import { parseZentaoVersion, supportsZentaoVersion, VERSION_23_MINIMUMS } from '../misc/zentao-version.js';
 import type { HttpMethod, ModuleActionRequest, ModuleActionRequestCallback } from '../types/index.js';
 
 /** 这些内置接口要求 JSON，不能把 HTTP 200 的 PHP/SQL 错误文本视为成功。 */
@@ -40,6 +40,55 @@ const requestJSON: ModuleActionRequestCallback = async info => {
       responseText,
     };
   }
+};
+
+function fileBase64(buffer: ArrayBuffer): string {
+  if (typeof Buffer !== 'undefined') return Buffer.from(buffer).toString('base64');
+  const bytes = new Uint8Array(buffer);
+  // Keep btoa input bounded and align chunks to triples so only the last chunk needs padding.
+  const size = 3 * 8192;
+  const chunks: string[] = [];
+  for (let offset = 0; offset < bytes.length; offset += size) {
+    chunks.push(btoa(String.fromCharCode(...bytes.subarray(offset, offset + size))));
+  }
+  return chunks.join('');
+}
+
+const requestFileRead: ModuleActionRequestCallback = async info => {
+  const { request: command, client, version, timeout, insecure, actionAssistant, signal } = info;
+  const stream = command.query?.stream;
+  if (stream !== 0 && stream !== 1 && stream !== '0' && stream !== '1') {
+    throw new ZentaoError('E_INVALID_PARAM', { param: 'stream', value: String(stream) });
+  }
+  const transport = { method: 'GET' as const, timeout, insecure, actionAssistant, ...(signal && { signal }) };
+  const responseType = info.responseType ?? (stream === 1 || stream === '1' ? 'text' : 'arrayBuffer');
+  if (!version || supportsZentaoVersion(parseZentaoVersion(version), VERSION_23_MINIMUMS)) {
+    return client.request(command.path, { ...transport, query: command.query, responseType });
+  }
+
+  // 22.5–22.7 only serve raw bytes. A 200 JSON reply can report success even when access was denied.
+  const path = command.path.replace(/\/read$/, '/download');
+  const response = await client.request(path, { ...transport, responseType: 'response' });
+  const disposition = response.headers.get('content-disposition') ?? '';
+  // Cross-origin browsers may hide Content-Disposition. Only accept an unambiguous file type without it.
+  const type = response.headers.get('content-type')?.split(';', 1)[0].trim().toLowerCase();
+  if (!/^attachment(?:\s*;|$)/i.test(disposition) && type !== 'application/octet-stream' && !type?.startsWith('image/')) {
+    await response.body?.cancel().catch(() => {});
+    throw new ZentaoError('E_API_FAILED', { message: 'Expected an attachment from file/download.' });
+  }
+  if (responseType === 'response') return response;
+  let buffer: ArrayBuffer;
+  try {
+    if (responseType === 'blob') return await response.blob();
+    buffer = await response.arrayBuffer();
+  } catch (error) {
+    // Only the client timeout can abort this private body when the caller's signal is still active.
+    if (!signal?.aborted && error instanceof DOMException && error.name === 'AbortError') {
+      throw new ZentaoError('E_TIMEOUT', undefined, error);
+    }
+    throw asTransportError(error, signal);
+  }
+  return responseType === 'text' ? fileBase64(buffer) : buffer;
 };
 
 /** The product picker consumes the full set, including options after an all-exclusive page. */
@@ -759,9 +808,9 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     },
     {
       name: 'read',
-      minVersion: VERSION_23_MINIMUMS,
+      minVersion: ['22.5', 'biz14.0', 'max9.0', 'ipd6.0'],
       display: '读取附件内容',
-      description: '默认返回 ArrayBuffer，stream=1 返回 Base64 字符串。两种模式均完整载入内存，大文件可使用 readFile 的 responseType: response 获取流。',
+      description: '开源版 22.5～22.7 通过 /files/{fileID}/download 读取，23.0 起使用 /files/{fileID}/read。默认返回 ArrayBuffer，stream=1 返回 Base64 字符串。大文件可使用 readFile 的 responseType: response 获取流。',
       type: 'get',
       method: 'get',
       path: '/files/{fileID}/read',
@@ -776,17 +825,7 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
         description: '返回格式',
         options: [{ value: 0, label: '原始文件内容' }, { value: 1, label: 'Base64 文本' }],
       }],
-      request: async ({ request: command, client, timeout, insecure, actionAssistant, signal, responseType }) => {
-        const stream = command.query?.stream;
-        if (stream !== 0 && stream !== 1 && stream !== '0' && stream !== '1') {
-          throw new ZentaoError('E_INVALID_PARAM', { param: 'stream', value: String(stream) });
-        }
-        return client.request(command.path, {
-          method: 'GET', query: command.query, timeout, insecure, actionAssistant,
-          ...(signal && { signal }),
-          responseType: responseType ?? (stream === 1 || stream === '1' ? 'text' : 'arrayBuffer'),
-        });
-      },
+      request: requestFileRead,
     },
   ]);
 

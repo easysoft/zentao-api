@@ -21,7 +21,12 @@ afterEach(() => {
 
 const file = { id: 42, title: 'example.png', extension: 'png', size: 1024, realPath: '/uploads/example.png', gid: '', addedBy: 'admin', addedDate: '2026-11-17 00:00:00', objectType: 'task', objectID: 1 };
 
-test('readImageFile uses a path image extension in a single binary request', async () => {
+test.each([
+  ['22.5', 'download'], ['22.6', 'download'], ['22.7', 'download'],
+  ['23.0', 'read?stream=0'], ['23.1', 'read?stream=0'],
+  ['biz14.0', 'read?stream=0'], ['max9.0', 'read?stream=0'], ['ipd6.0', 'read?stream=0'],
+])('readImageFile reads a protected Bug image in one authenticated request on %s', async (version, route) => {
+  setGlobalOptions({ version });
   const paths: string[] = [];
   const bytes = Uint8Array.of(0, 255, 128, 10);
   const client = createClient(req => {
@@ -30,13 +35,29 @@ test('readImageFile uses a path image extension in a single binary request', asy
     expect(req.headers.get('ZenTao-Action-Assistant')).toBe('AI <read>');
     const url = new URL(req.url);
     paths.push(url.pathname + url.search);
-    return new Response(bytes);
+    return new Response(bytes, route === 'download' ? { headers: {
+      'Content-Disposition': 'attachment; filename="screen.jpg"', 'Content-Type': 'application/octet-stream',
+    } } : undefined);
   });
   const image = await readImageFile(client.siteUrl + '/file-read-42.JPEG?size=large', {
     client, actionAssistant: { name: 'AI', info: 'read' },
   });
-  expect(paths).toEqual(['/api.php/v2/files/42/read?stream=0']);
+  expect(paths).toEqual(['/api.php/v2/files/42/' + route]);
   expect(image).toEqual({ fileID: 42, filename: '42.jpeg', contentType: 'image/jpeg', data: bytes.buffer });
+});
+
+test('file/read keeps the current route when a failed version lookup is explicitly skipped', async () => {
+  setGlobalOptions({ version: undefined });
+  const paths: string[] = [];
+  const client = createClient(req => {
+    const url = new URL(req.url);
+    paths.push(url.pathname + url.search);
+    if (url.searchParams.has('mode')) return new Response(null, { status: 503 });
+    return new Response('Forbidden', { status: 403 });
+  });
+  await expect(request('file/read', { fileID: 42 }, { client, skipVersionCheckOnConfigError: true }))
+    .rejects.toMatchObject({ code: 'E_HTTP_ERROR', details: { status: 403 } });
+  expect(paths).toEqual(['/?mode=getconfig', '/api.php/v2/files/42/read?stream=0']);
 });
 
 test('readImageFile accepts a parsed route with its method and extension intact', async () => {
@@ -229,7 +250,52 @@ test('file/read preserves Base64 text, including numeric-looking and empty strin
   }
 });
 
-test('file/read rejects unsupported stream values and missing IDs before transport', async () => {
+test('file/read encodes legacy downloads locally and preserves real JSON attachments and empty files', async () => {
+  setGlobalOptions({ version: '22.7.1' });
+  const paths: string[] = [];
+  let bytes = new Uint8Array();
+  const client = createClient(req => {
+    const url = new URL(req.url);
+    paths.push(url.pathname + url.search);
+    return new Response(bytes, { headers: {
+      'Content-Disposition': 'attachment; filename="data.json"', 'Content-Type': 'application/json',
+    } });
+  });
+  const large = Uint8Array.from({ length: 256 * 1024 + 1 }, (_, index) => index % 256);
+  for (const content of [new TextEncoder().encode('{"status":"fail"}'), large, new Uint8Array()]) {
+    bytes = content;
+    expect(await request('file/read', { id: 42 }, { client, raw: true })).toEqual(bytes.buffer);
+    const base64 = Buffer.from(bytes).toString('base64');
+    expect((await request('file/read', { id: 42, stream: 1 }, { client })).data).toBe(base64);
+    expect(await request('file/read', { fileID: 42, stream: '1' }, { client, raw: true })).toBe(base64);
+  }
+  expect(paths).toEqual(Array(9).fill('/api.php/v2/files/42/download'));
+});
+
+test('legacy downloads reject HTTP 200 API responses and login pages without trying another route', async () => {
+  setGlobalOptions({ version: '22.7' });
+  const paths: string[] = [];
+  const errors = [
+    Response.json({ status: 'fail', message: 'File not found' }),
+    Response.json({ status: 'success', message: 'Access denied' }),
+    new Response('<html>Login</html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } }),
+    new Response('PHP error'),
+    new Response('Forbidden', { status: 403 }),
+  ];
+  const client = createClient(req => {
+    paths.push(new URL(req.url).pathname);
+    return errors.shift()!;
+  });
+  await expect(readImageFile('/file-read-42.png', { client })).rejects.toMatchObject({ code: 'E_API_FAILED' });
+  for (const stream of [0, 1, '1']) {
+    await expect(request('file/read', { fileID: 42, stream }, { client, raw: true })).rejects.toMatchObject({ code: 'E_API_FAILED' });
+  }
+  await expect(readImageFile('/file-read-42.png', { client })).rejects.toMatchObject({ code: 'E_HTTP_ERROR', details: { status: 403 } });
+  expect(paths).toEqual(Array(5).fill('/api.php/v2/files/42/download'));
+});
+
+test.each(['22.7', '23.0'])('file/read rejects unsupported stream values and missing IDs before transport on %s', async version => {
+  setGlobalOptions({ version });
   let calls = 0;
   const client = createClient(() => { calls++; return new Response(''); });
   for (const stream of [2, -1, true, false, null, '', '01', 'text', [1], {}, Number.NaN]) {

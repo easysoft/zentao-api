@@ -247,12 +247,12 @@ const result = await request("file/get", {
 ```
 ## 读取附件内容
 
-默认返回 ArrayBuffer，stream=1 返回 Base64 字符串。两种模式均完整载入内存，大文件可使用 readFile 的 responseType: response 获取流。
+开源版 22.5～22.7 通过 /files/{fileID}/download 读取，23.0 起使用 /files/{fileID}/read。默认返回 ArrayBuffer，stream=1 返回 Base64 字符串。大文件可使用 readFile 的 responseType: response 获取流。
 
 - SDK 调用：`request("file/read", params)`
 - HTTP：`GET /files/{fileID}/read`
 - 动作类型：`get`
-- 最低禅道版本：`23.0` / `biz14.0` / `max9.0` / `ipd6.0`
+- 最低禅道版本：`22.5` / `biz14.0` / `max9.0` / `ipd6.0`
 
 ### 路径参数
 

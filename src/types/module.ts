@@ -136,6 +136,8 @@ export type ModuleActionBeforeRequestCallback = (
 export type ModuleActionRequestCallback = (info: {
   /** 解析后的路径、查询参数、请求体数据及动作定义。 */
   request: ModuleActionRequest;
+  /** 本次请求用于版本检查的禅道版本。跳过检查时为 null。 */
+  version?: string | null;
   /** 准备好的请求体，例如 JSON 对象或上传用的 FormData。 */
   body: unknown;
   /** 请求体序列化方式，可直接传给客户端。 */
