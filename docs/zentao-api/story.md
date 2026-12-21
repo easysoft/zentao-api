@@ -204,6 +204,11 @@ Schema:
       "description": "所属执行",
       "format": "int32"
     },
+    "plan": {
+      "type": "integer",
+      "description": "所属计划",
+      "format": "int32"
+    },
     "grade": {
       "type": "integer",
       "description": "需求层级，可用的需求层级可以通过 story-getGrades 操作获取"
@@ -265,6 +270,7 @@ const result = await request("story/create", {
   ],
   "project": 1,
   "execution": 1,
+  "plan": 1,
   "grade": 1
 });
 ```

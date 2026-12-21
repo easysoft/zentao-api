@@ -1,5 +1,5 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test';
-import { ZentaoClient, extendModuleAction, request, setGlobalOptions } from '../src/index';
+import { ZentaoClient, extendModuleAction, getModuleActionParams, request, setGlobalOptions } from '../src/index';
 import { resetModuleDefinitions } from '../src/modules/registry';
 
 afterEach(() => {
@@ -39,6 +39,22 @@ test.each([
     }]);
     expect(JSON.stringify(params)).toBe(snapshot);
   } finally { server.stop(true); }
+});
+
+test('bug create exposes an optional deadline and sends it in the body only', async () => {
+  expect(getModuleActionParams('bug', 'create').find(p => p.name === 'deadline')).toMatchObject({
+    role: 'body', type: 'string', required: false,
+  });
+  setGlobalOptions({ version: '22.6' });
+  const client = new ZentaoClient('http://zentao.test');
+  const transport = spyOn(client, 'request').mockResolvedValue({ status: 'success', id: 101 });
+  const params = { productID: 3, title: 'Example', openedBuild: ['trunk'], deadline: '2026-12-31' };
+  await request('bug/create', params, { client });
+  await request('bug/create', { ...params, data: { deadline: '2027-01-01' } }, { client });
+  expect(transport.mock.calls.map(([, options]) => ({ query: options!.query, body: options!.body }))).toEqual([
+    { query: { productID: 3 }, body: params },
+    { query: { productID: 3 }, body: { ...params, deadline: '2027-01-01' } },
+  ]);
 });
 
 test('bug create still rejects a missing product ID before transport', async () => {

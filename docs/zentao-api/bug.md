@@ -184,6 +184,10 @@ Schema:
     "assignedTo": {
       "type": "string",
       "description": "指派给"
+    },
+    "deadline": {
+      "type": "string",
+      "description": "截止日期"
     }
   },
   "required": [
@@ -237,7 +241,8 @@ const result = await request("bug/create", {
   "type": "<string>",
   "steps": "<string>",
   "story": 1,
-  "assignedTo": "<string>"
+  "assignedTo": "<string>",
+  "deadline": "<string>"
 });
 ```
 ## 获取Bug详情

@@ -10,7 +10,7 @@ import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
 import { captureFileSession } from '../client/index.js';
 import { asTransportError, ZentaoError } from '../misc/errors.js';
 import { VERSION_23_MINIMUMS } from '../misc/zentao-version.js';
-import type { HttpMethod, ModuleActionRequestCallback } from '../types/index.js';
+import type { HttpMethod, ModuleActionRequest, ModuleActionRequestCallback } from '../types/index.js';
 
 /** 这些内置接口要求 JSON，不能把 HTTP 200 的 PHP/SQL 错误文本视为成功。 */
 const requestJSON: ModuleActionRequestCallback = async info => {
@@ -561,18 +561,10 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     },
   ]);
 
-  // 修改 story/update 字段定义
+  const storyPlan = { type: 'integer', description: '所属计划', format: 'int32' };
   extendModuleAction('story', 'update', (action) => {
     const properties = action.requestBody!.schema?.properties as Record<string, unknown>;
-
-    // 为 story/update 增加 plan 字段
-    if(properties && !properties.plan) {
-      properties.plan = {
-        type: 'integer',
-        description: '所属计划',
-        format: 'int32',
-      };
-    }
+    if (properties) properties.plan ??= storyPlan;
 
     // 修改 category 字段类型为 string
     if (properties && properties.category) {
@@ -584,6 +576,12 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     return action;
   });
 
+  // Older servers read productID from the query. Keep the resolved value in the body too.
+  function copyProductIDToQuery({ data, query }: ModuleActionRequest) {
+    if (data?.productID === undefined) return {};
+    return { query: { ...query, productID: data.productID } };
+  }
+
   // 需求创建和变更时，根据评审人决定是否进入评审流程。
   ['story', 'requirement', 'epic'].forEach((moduleName) => {
     ['create', 'change'].forEach((actionName) => {
@@ -592,6 +590,9 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
           properties: Record<string, unknown>;
           required?: string[];
         };
+        const creatingStory = moduleName === 'story' && actionName === 'create';
+        if (creatingStory) schema.properties.plan ??= storyPlan;
+
         // 补齐 requirement/change 的评审人字段，并允许未传评审人时执行回调。
         schema.properties.reviewer ??= {
           type: 'array',
@@ -601,7 +602,8 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
         if (schema.required) {
           schema.required = schema.required.filter(name => name !== 'reviewer');
         }
-        action.beforeRequest = async ({ data = {} }) => {
+        action.beforeRequest = async command => {
+          const { data = {} } = command;
           const hasReviewer = Array.isArray(data.reviewer)
             && data.reviewer.some(reviewer => typeof reviewer === 'string' && reviewer.trim() !== '');
           if (hasReviewer) {
@@ -612,6 +614,7 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
               data.status = 'active';
             }
           }
+          if (creatingStory) return { data, ...copyProductIDToQuery(command) };
           return { data };
         };
         return action;
@@ -632,12 +635,9 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     },
   });
 
-  // 部分服务端从 query 读取 productID；复制已解析的 body 值以保留 data 优先级与类型转换。
   extendModuleAction('bug', 'create', {
-    beforeRequest: async ({ data, query }) => {
-      if (data?.productID === undefined) return {};
-      return { query: { ...query, productID: data.productID } };
-    },
+    requestBody: { schema: { properties: { deadline: { type: 'string', description: '截止日期' } } } },
+    beforeRequest: async command => copyProductIDToQuery(command),
   });
 
   // 确认表单会重置缺省字段；仅补齐可写字段，不回传详情中的其他属性。

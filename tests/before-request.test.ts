@@ -46,6 +46,48 @@ describe('builtin requirement review hooks', () => {
     }));
   });
 
+  test('story create exposes one required productID and an optional plan ID', () => {
+    const params = getModuleActionParams('story', 'create', { version: '22.1' });
+    expect(params.filter(p => p.name === 'productID')).toEqual([
+      expect.objectContaining({ role: 'body', type: 'number', required: true }),
+    ]);
+    const plan = params.find(p => p.name === 'plan');
+    expect(plan).toMatchObject({ role: 'body', type: 'number', required: false });
+    expect(plan).toEqual(getModuleActionParams('story', 'update').find(p => p.name === 'plan'));
+  });
+
+  test('story create rejects a missing product ID before sending the request', async () => {
+    setGlobalOptions({ version: '22.3' });
+    const client = new ZentaoClient('http://zentao.test');
+    const transport = spyOn(client, 'request').mockResolvedValue({ status: 'success' });
+    await expect(request('story/create', { title: 'Example', plan: 10 }, { client }))
+      .rejects.toMatchObject({ code: 'E_MISSING_PARAM', params: { param: 'productID' } });
+    expect(transport).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['flat fields', { productID: '3', plan: '10' }, { productID: 3, plan: 10, needNotReview: '1', status: 'active' }],
+    ['object data', { productID: 3, plan: 10, data: Object.freeze({ productID: '4', plan: '11', reviewer: ['dev'] }) },
+      { productID: 4, plan: 11, reviewer: ['dev'], status: 'reviewing' }],
+    ['JSON data', { data: '{"productID":"5","status":"draft"}' }, { productID: 5, needNotReview: '1', status: 'draft' }],
+  ] as const)('story create sends the resolved product ID in both query and body with %s', async (_name, params, expected) => {
+    const received: unknown[] = [];
+    const server = Bun.serve({ hostname: '127.0.0.1', port: 0, async fetch(req) {
+      const url = new URL(req.url);
+      received.push({ method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), body: await req.json() });
+      return Response.json({ status: 'success', id: 101 });
+    } });
+    try {
+      setGlobalOptions({ version: '22.3' });
+      extendModuleAction('story', 'create', { params: [{ name: 'trace', type: 'string' }] });
+      await request('story/create', { title: 'Example', trace: 'sdk', ...params }, { client: new ZentaoClient(server.url.href) });
+      expect(received).toEqual([{
+        method: 'POST', path: '/api.php/v2/stories', query: { trace: 'sdk', productID: String(expected.productID) },
+        body: { title: 'Example', ...expected },
+      }]);
+    } finally { server.stop(true); }
+  });
+
   test.each(actions)('%s/%s sends reviewing status when reviewers are provided', async (moduleName, actionName) => {
     const client = new ZentaoClient('http://zentao.test');
     const transport = spyOn(client, 'request').mockResolvedValue({ status: 'success' });
@@ -55,7 +97,8 @@ describe('builtin requirement review hooks', () => {
       await request(`${moduleName}/${actionName}`, {
         id: 7, productID: 1, title: 'Review this requirement', reviewer, status: 'draft',
       });
-      const body = transport.mock.calls.at(-1)![1]!.body;
+      const { body, query } = transport.mock.calls.at(-1)![1]!;
+      expect(query).toEqual(moduleName === 'story' && actionName === 'create' ? { productID: 1 } : {});
       expect(body).toMatchObject({
         title: 'Review this requirement', reviewer: ['admin'], status: 'reviewing',
       });
