@@ -1,5 +1,5 @@
 import { parseFragment, type DefaultTreeAdapterMap, type Token } from 'parse5';
-import { parseFileRoute } from './file-url.js';
+import { documentImageRoute, parseFileRoute } from './file-url.js';
 
 interface HtmlImage {
   src: string;
@@ -48,18 +48,9 @@ export function documentImageUrls(html: string): Map<string, string> {
     try {
       const url = new URL(src, 'https://zentao.invalid/');
       if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) continue;
-      const { pathname, searchParams: query } = url;
-      const path = /\/file-ajaxQuery-([^-]+)-doc-\d+-[^-]*-editor\.html$/i.exec(pathname);
-      const queryRoute = (pathname.endsWith('/') || pathname.endsWith('/index.php'))
-        && (query.get('m') ?? query.get('module')) === 'file'
-        && (query.get('f') ?? query.get('method'))?.toLowerCase() === 'ajaxquery'
-        && query.get('objectType') === 'doc' && query.get('extra') === 'editor';
-      const fileID = path ? decodeURIComponent(path[1]) : queryRoute && query.get('fileID');
-      if (fileID) {
-        // The editor encodes "g-" + sourceId in fileID. Keep the entire URL, including its optional #g fragment.
-        const key = atob(fileID);
-        if (key.startsWith('g-')) images.set(key.slice(2), src);
-      } else {
+      const image = documentImageRoute(url, 'snapshot');
+      if (image) images.set(image.gid, src);
+      else {
         const file = parseFileRoute(src, url.origin, 'imageSrc');
         if (file) images.set(`file:${file.fileID}`, src);
       }

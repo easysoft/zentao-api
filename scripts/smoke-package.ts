@@ -95,7 +95,8 @@ try {
   await archive.extract(packDir);
   const entry = join(packDir, 'package', 'url-smoke.mjs');
   writeFileSync(entry, [
-    "import { extractFileIdFromUrl, parseFileUrl } from 'zentao-api/url';",
+    "import { extractFileIdFromUrl, parseFileReference, parseFileUrl } from 'zentao-api/url';",
+    "if (parseFileReference('/file-ajaxQuery-Zy1hYmM=-doc-7--editor.html')?.gid !== 'abc') throw new Error('Missing document GID');",
     "if (extractFileIdFromUrl('/file-download-42.html') !== 42) throw new Error('Missing download ID');",
     "if (parseFileUrl('/file-read-42.PNG')?.extension !== 'png') throw new Error('Missing image extension');",
   ].join('\n'));
@@ -103,7 +104,7 @@ try {
   assert(run.exitCode === 0, `Standalone URL import failed: ${new TextDecoder().decode(run.stderr)}`);
   const bundle = await Bun.build({ entrypoints: [entry], target: 'browser', format: 'iife' });
   assert(bundle.success, `Standalone URL browser bundle failed: ${bundle.logs.join('\n')}`);
-  runInNewContext(await bundle.outputs[0].text(), { URL, URLSearchParams });
+  runInNewContext(await bundle.outputs[0].text(), { URL, URLSearchParams, atob, btoa });
 } finally {
   rmSync(packDir, { recursive: true, force: true });
 }

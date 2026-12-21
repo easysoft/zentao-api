@@ -1,6 +1,6 @@
-import { parseFileRoute, type ParsedFileUrl } from './utils/file-url.js';
+import { fileReferenceRoute, parseFileRoute, type ParsedFileReference, type ParsedFileUrl } from './utils/file-url.js';
 
-export type { ParsedFileUrl };
+export type { ParsedFileReference, ParsedFileUrl };
 
 /**
  * 从禅道图片或附件下载链接提取文件 ID，支持路径路由和 GET 查询路由。
@@ -23,4 +23,14 @@ export function extractFileIdFromUrl(url: string, siteUrl?: string): number | un
  */
 export function parseFileUrl(url: string, siteUrl?: string): ParsedFileUrl | undefined {
   return parseFileRoute(url, siteUrl, 'strict');
+}
+
+/**
+ * 解析数字 ID、`file:ID`、禅道读取与下载链接或协同文档的 `file-ajaxQuery` 图片地址。此函数不发送请求。
+ * @param source - 文件 ID 或引用。文档图片取地址中编码的 GID，忽略片段。
+ * @param siteUrl - 站点根地址或 API v2 根地址。带域名的链接必须提供。传入后也会检查相对路径是否位于安装目录内。
+ * @returns 文件引用。地址无效、路由含糊或不属于指定站点时返回 `undefined`。
+ */
+export function parseFileReference(source: string | number, siteUrl?: string): ParsedFileReference | undefined {
+  return fileReferenceRoute(source, siteUrl);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { extractFileIdFromUrl, parseFileUrl } from '../src/index';
+import { extractFileIdFromUrl, parseFileReference, parseFileUrl } from '../src/index';
 import * as urlTools from '../src/url';
 
 describe('extractFileIdFromUrl', () => {
@@ -114,5 +114,48 @@ describe('attachment URL entry', () => {
     'https://other.example/zentao/file-read-298.png',
   ])('rejects ambiguous or invalid routes for reading %s', url => {
     expect(parseFileUrl(url, site)).toBeUndefined();
+  });
+});
+
+describe('parseFileReference', () => {
+  const site = 'https://example.com/pm';
+  const path = '/pm/file-ajaxQuery-Zy1hYmM=-doc-7-YWJj-editor.html';
+  const query = '/pm/index.php?m=file&f=ajaxQuery&fileID=Zy1hYmM%3D&objectType=doc&objectID=7&extra=editor';
+
+  test('keeps the lightweight entry independent and the old URL result unchanged', () => {
+    expect(urlTools.parseFileReference).toBe(parseFileReference);
+    expect(parseFileUrl(path, site)).toBeUndefined();
+    expect(parseFileUrl('/file-read-42.png', site)).toEqual({ method: 'read', fileID: 42, extension: 'png' });
+    for (const source of [42, '0042', 'file:42', 'file: 42']) {
+      expect(parseFileReference(source)).toEqual({ type: 'file', fileID: 42 });
+    }
+    expect(parseFileReference('file-read-42.PNG', site)).toEqual({ type: 'file', method: 'read', fileID: 42, extension: 'png' });
+    expect(parseFileReference('./index.php?module=file&amp;method=read&amp;fileID=42', site)).toEqual({ type: 'file', method: 'read', fileID: 42 });
+    expect(parseFileReference(site + '/file-download-42-left.html', site + '/api.php/v2/')).toEqual({ type: 'file', method: 'download', fileID: 42 });
+  });
+
+  test('reads padded and unpadded document image keys in both route styles', () => {
+    for (const src of [path, path.replace('=', '%3D'), path.replace('=', ''), query, query.replaceAll('&', '&amp;'),
+      query.replace('m=', 'module=').replace('f=', 'method='), '//example.com' + path + '#g=ignored']) {
+      expect(parseFileReference(src, site)).toEqual({ type: 'documentImage', docID: 7, gid: 'abc' });
+    }
+    const gid = 'image_A-1+/=';
+    expect(parseFileReference(query.replace('Zy1hYmM%3D', encodeURIComponent(btoa('g-' + gid))))).toEqual({ type: 'documentImage', docID: 7, gid });
+  });
+
+  test('rejects ambiguous routes, invalid IDs, malformed GIDs and paths outside the installation', () => {
+    for (const src of [
+      0, -2, 2.5, '1e03', 'file:0', 'file:///tmp/file-read-42.png', Number.MAX_SAFE_INTEGER + 1,
+      '/file-read-42.png', '../file-download-42.html', '/pm/%2e%2e/file-read-42.png',
+      'https://user@example.com' + path, 'https://other.example' + path, 'https://example.com/pm-old/' + path,
+      path + '?fileID=7', path + '?objectID=7', path.replace('-7-', '-0-'), path.replace('-7-', '-9007199254740992-'),
+      path.replace('Zy1hYmM=', '%%'), path.replace('Zy1hYmM=', 'Zy1hYmN='), path.replace('Zy1hYmM=', btoa('abc')),
+      path.replace('Zy1hYmM=', btoa('g-')), path.replace('Zy1hYmM=', btoa('g-invalid gid')),
+      query + '&objectID=7', query + '&module=file', query.replace('extra=editor', 'extra='),
+      query.replace('objectType=doc', 'objectType=bug'), query.replace('objectID=7', 'objectID=1e3'),
+      query.replace('objectID=7', ''), query.replace('m=file', 'module=file'), query.replace('index.php', 'other.php'),
+    ]) expect(parseFileReference(src, site)).toBeUndefined();
+    expect(parseFileReference('//example.com' + path)).toBeUndefined();
+    expect(parseFileReference(path, 'invalid')).toBeUndefined();
   });
 });

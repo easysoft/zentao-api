@@ -12,7 +12,7 @@ export {
 } from './profiles/index.js';
 export * from './registered-api.js';
 export { supportsFileBinding } from './request/version.js';
-export { extractFileIdFromUrl, parseFileUrl, type ParsedFileUrl } from './url.js';
+export { extractFileIdFromUrl, parseFileReference, parseFileUrl, type ParsedFileReference, type ParsedFileUrl } from './url.js';
 export { createLink, parseLink } from './utils/link.js';
 export { extractFileIdsFromHtml } from './utils/html.js';
 export {

@@ -354,7 +354,7 @@ console.log(result.fileWarnings);
 只需解析 URL 时，可从 `zentao-api/url` 导入工具，无需加载 HTTP 客户端或 HTML 解析器。主入口也导出相同的函数。用 `extractFileIdFromUrl` 从图片 `src` 或附件下载链接提取文件 ID。相对路径可直接传入。带域名的 URL 还需传入禅道站点地址（含安装目录），站点或文件路由不匹配时返回 `undefined`。
 
 ```ts
-import { extractFileIdFromUrl, parseFileUrl } from 'zentao-api/url';
+import { extractFileIdFromUrl, parseFileReference, parseFileUrl } from 'zentao-api/url';
 
 extractFileIdFromUrl('/sub-path/file-read-298.png'); // 298
 extractFileIdFromUrl('/sub-path/file-download-298-left.html'); // 298
@@ -365,7 +365,13 @@ extractFileIdFromUrl(
 
 parseFileUrl('/sub-path/file-read-298.WEBP'); // { fileID: 298, method: 'read', extension: 'webp' }
 parseFileUrl('/file-download-298-left.html'); // { fileID: 298, method: 'download' }
+
+parseFileReference('file:298'); // { type: 'file', fileID: 298 }
+parseFileReference('/file-ajaxQuery-Zy1hYmM=-doc-7-YWJj-editor.html');
+// { type: 'documentImage', docID: 7, gid: 'abc' }
 ```
+
+`parseFileReference(source, siteUrl)` 识别数字 ID、`file:ID`、读取与下载链接以及协同文档的图片地址。指定站点时，`/pm/` 下的安装只接受该目录内的路径和链接。解析不发起请求，遇到外站地址、重复的路由参数或无效 GID 时返回 `undefined`。文档图片还需查明归属才能得到数字文件 ID。
 
 用 `readImageFile` 读取当前站点的图片，可传 URL、同站点的解析结果或数字 ID。路径带已知图片后缀时直接调用 `file/read`。数字 ID 和无后缀的读取链接先查 `file/get`，以 `extension` 为准，缺省时取 `title` 后缀。查询式链接中的 `t=png` 等视图参数可能是默认值。
 
