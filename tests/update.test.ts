@@ -305,3 +305,13 @@ test('change/update keeps the selected deliverables and review deadline from pro
     { ...original, deliverable: [], deadline: '' },
   ]);
 });
+
+test('nc/update preserves an existing deliverable and accepts a replacement', async () => {
+  const { bodies } = setup({ nc: { title: 'Old', severity: 2, deliverable: 11, objectID: 99 } });
+  await request('nc/update', { id: 7, title: 'New' });
+  await request('nc/update', { id: 7, data: { deliverable: 16 } });
+  expect(bodies).toEqual([
+    { title: 'New', severity: 2, deliverable: 11 },
+    { title: 'Old', severity: 2, deliverable: 16 },
+  ]);
+});

@@ -364,6 +364,11 @@ Schema:
     "desc": {
       "type": "string",
       "description": "完成情况说明。"
+    },
+    "deliverable": {
+      "type": "integer",
+      "description": "交付物",
+      "format": "int32"
     }
   },
   "required": [
@@ -409,7 +414,8 @@ const result = await request("nc/update", {
   "severity": 1,
   "assignedTo": "<string>",
   "deadline": "<string>",
-  "desc": "<string>"
+  "desc": "<string>",
+  "deliverable": 1
 });
 ```
 ## 删除不符合项

@@ -14802,6 +14802,11 @@ export const BUILTIN_MODULES = [
                             "desc": {
                                 "type": "string",
                                 "description": "完成情况说明。"
+                            },
+                            "deliverable": {
+                                "type": "integer",
+                                "description": "交付物",
+                                "format": "int32"
                             }
                         },
                         "required": [
