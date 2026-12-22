@@ -1,5 +1,6 @@
 import { ZentaoError } from './errors.js';
 
+export const BIZ_12_7_1_MINIMUMS = Object.freeze(['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0']);
 export const VERSION_23_MINIMUMS = Object.freeze(['23.0', 'biz14.0', 'max9.0', 'ipd6.0']);
 
 interface ZentaoVersion {

@@ -44,6 +44,8 @@ describe('caselib API v2', () => {
     expectTypeOf<RequestResultFor<'caselib/browse'>>().toEqualTypeOf<DataRecord[]>();
     expectTypeOf<RequestResultFor<'caselib/get'>>().toEqualTypeOf<DataRecord>();
     expect(getModule('caselib', { version: '22.2' })?.actions).toHaveLength(11);
+    expect(getModule('caselib', { version: 'biz12.7.1' })?.actions).toHaveLength(11);
+    expect(getModule('caselib', { version: 'biz12.7' })).toBeUndefined();
     expect(getModule('caselib', { version: '21.7' })).toBeUndefined();
     expect(getModuleActionParams('caselib', 'createCase').filter(p => p.required).map(p => p.name)).toEqual(['libID', 'title', 'type']);
     expect((await request('caselib')).data).toEqual([{ id: 12, name: 'QA' }, { id: 18, name: 'SDK' }]);
@@ -178,7 +180,7 @@ describe('caselib API v2', () => {
 
   test('maps structured imports to aligned columns, never overwrites old cases and keeps batch mode separate', async () => {
     const calls = mockApi(menu, undefined, menu);
-    setGlobalOptions({ version: 'ipd6.1' });
+    setGlobalOptions({ version: 'biz12.7.1' });
     const first = { title: 'A', type: 'feature', pri: 1, module: 4, stage: ['unittest'] };
     const second = { title: 'B', type: 'config', keywords: 'x,y' };
     const columns = {

@@ -1,6 +1,6 @@
 import { extendModuleAction, defineModules, defineModuleActions } from './define.js';
 import { caselibModule } from './caselib.js';
-import { effortModule, taskEffortVersions } from './effort.js';
+import { effortModule } from './effort.js';
 import { extractResult } from './resolve.js';
 import { snapshotToMarkdown } from '../utils/doc-helper/markdown.js';
 import { documentImageUrls } from '../utils/html.js';
@@ -11,7 +11,7 @@ import { assertListPage, pagerNumber } from '../request/pagination.js';
 import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
 import { captureFileSession } from '../client/index.js';
 import { asTransportError, ZentaoError } from '../misc/errors.js';
-import { parseZentaoVersion, supportsZentaoVersion, VERSION_23_MINIMUMS } from '../misc/zentao-version.js';
+import { BIZ_12_7_1_MINIMUMS, parseZentaoVersion, supportsZentaoVersion, VERSION_23_MINIMUMS } from '../misc/zentao-version.js';
 import type { HttpMethod, ModuleActionRequest, ModuleActionRequestCallback } from '../types/index.js';
 
 /** 这些内置接口要求 JSON，不能把 HTTP 200 的 PHP/SQL 错误文本视为成功。 */
@@ -403,12 +403,15 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     },
   });
 
-  // Biz 12.7.1 可通过 API v2 开始、完成任务，并回读任务当前剩余工时。
-  extendModuleAction('task', 'get', { minVersion: taskEffortVersions });
-  extendModuleAction('task', 'start', { minVersion: taskEffortVersions });
+  // Biz 12.7.1 已支持管理库内用例和登记任务工时，其他操作沿用原版本要求。
+  for (const name of ['get', 'update', 'delete']) {
+    extendModuleAction('testcase', name, { minVersion: BIZ_12_7_1_MINIMUMS });
+  }
+  extendModuleAction('task', 'get', { minVersion: BIZ_12_7_1_MINIMUMS });
+  extendModuleAction('task', 'start', { minVersion: BIZ_12_7_1_MINIMUMS });
   // 完成表单接受 left，但服务端生成的完成日志仍会把剩余工时记为 0。
   extendModuleAction('task', 'finish', {
-    minVersion: taskEffortVersions,
+    minVersion: BIZ_12_7_1_MINIMUMS,
     requestBody: {
       schema: {
         properties: {

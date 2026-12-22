@@ -25,7 +25,7 @@
 - SDK 调用：`request("caselib/list", params)`
 - HTTP：`GET /caselibs/ajaxGetDropMenu`
 - 动作类型：`list`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -57,7 +57,7 @@ const result = await request("caselib/list");
 - SDK 调用：`request("caselib/get", params)`
 - HTTP：`GET /caselibs/{libID}`
 - 动作类型：`get`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -95,7 +95,7 @@ const result = await request("caselib/get", {
 - SDK 调用：`request("caselib/create", params)`
 - HTTP：`POST /caselibs`
 - 动作类型：`create`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -180,7 +180,7 @@ const result = await request("caselib/create", {
 - SDK 调用：`request("caselib/update", params)`
 - HTTP：`PUT /caselibs/{libID}`
 - 动作类型：`update`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -267,7 +267,7 @@ const result = await request("caselib/update", {
 - SDK 调用：`request("caselib/delete", params)`
 - HTTP：`DELETE /caselibs/{libID}`
 - 动作类型：`delete`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -303,7 +303,7 @@ const result = await request("caselib/delete", {
 - SDK 调用：`request("caselib/browse", params)`
 - HTTP：`GET /caselibs/browse`
 - 动作类型：`list`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -352,7 +352,7 @@ const result = await request("caselib/browse", {
 - SDK 调用：`request("caselib/modules", params)`
 - HTTP：`GET /caselibs/createCase`
 - 动作类型：`list`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -388,7 +388,7 @@ const result = await request("caselib/modules", {
 - SDK 调用：`request("caselib/viewCase", params)`
 - HTTP：`GET /caselibs/viewCase`
 - 动作类型：`get`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -428,7 +428,7 @@ const result = await request("caselib/viewCase", {
 - SDK 调用：`request("caselib/createCase", params)`
 - HTTP：`POST /caselibs/createCase`
 - 动作类型：`action`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -579,7 +579,7 @@ const result = await request("caselib/createCase", {
 - SDK 调用：`request("caselib/batchCreateCase", params)`
 - HTTP：`POST /caselibs/batchCreateCase`
 - 动作类型：`action`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -708,7 +708,7 @@ const result = await request("caselib/batchCreateCase", {
 - SDK 调用：`request("caselib/import", params)`
 - HTTP：`POST /caselibs/showImport`
 - 动作类型：`action`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 

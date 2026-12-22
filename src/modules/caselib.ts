@@ -1,13 +1,12 @@
 import { ZentaoError } from '../misc/errors.js';
 import { getGlobalOptions } from '../misc/global-options.js';
-import { assertSupportedVersion, parseZentaoVersion, supportsZentaoVersion } from '../misc/zentao-version.js';
+import { assertSupportedVersion, BIZ_12_7_1_MINIMUMS as minVersion, parseZentaoVersion, supportsZentaoVersion } from '../misc/zentao-version.js';
 import { classifyWriteReceipt, positiveID } from '../request/write-outcome.js';
 import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
 import { isRecord } from '../utils/object.js';
 import { sortData } from '../utils/data.js';
 import type { ModuleActionRequest, ModuleActionRequestCallback, ModuleDefinition, SortExpr } from '../types/index.js';
 
-const minVersion = ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'];
 const aclVersions = ['23.1', 'biz14.1', 'max9.1', 'ipd6.1'];
 export const supportsCaselibAcl = (version: string) => supportsZentaoVersion(parseZentaoVersion(version), aclVersions);
 const menu = '/caselibs/ajaxGetDropMenu';

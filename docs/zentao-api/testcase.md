@@ -262,7 +262,7 @@ const result = await request("testcase/create", {
 - SDK 调用：`request("testcase/get", params)`
 - HTTP：`GET /testcases/{caseID}`
 - 动作类型：`get`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -298,7 +298,7 @@ const result = await request("testcase/get", {
 - SDK 调用：`request("testcase/update", params)`
 - HTTP：`PUT /testcases/{caseID}`
 - 动作类型：`update`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -540,7 +540,7 @@ const result = await request("testcase/updateModule", {
 - SDK 调用：`request("testcase/delete", params)`
 - HTTP：`DELETE /testcases/{caseID}`
 - 动作类型：`delete`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 

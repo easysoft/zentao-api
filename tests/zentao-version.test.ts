@@ -8,7 +8,7 @@ import { resetModuleDefinitions } from '../src/modules/registry';
 import { parseZentaoVersion, supportsZentaoVersion, validateMinVersion } from '../src/misc/zentao-version';
 
 const oldVersions = ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'];
-const taskEffortVersions = ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'];
+const biz1271Versions = ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'];
 const testtaskVersions = ['22.2', 'biz13.2', 'max8.2', 'ipd5.2'];
 const newVersions = ['22.5', 'biz13.5', 'max8.5', 'ipd5.5'];
 const latestVersions = ['22.7', 'biz13.7', 'max8.7', 'ipd5.7'];
@@ -108,8 +108,8 @@ describe('ZenTao versions and registry filtering', () => {
   test('assigns historical, db, knowledge and coder version cohorts including builtin overrides', () => {
     const actions = getModuleNames().flatMap(name => getModule(name)!.actions);
     expect(actions).toHaveLength(392);
-    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(oldVersions))).toHaveLength(119);
-    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(taskEffortVersions))).toHaveLength(9);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(oldVersions))).toHaveLength(105);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(biz1271Versions))).toHaveLength(23);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(testtaskVersions))).toHaveLength(2);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(newVersions))).toHaveLength(125);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(latestVersions))).toHaveLength(133);
@@ -136,7 +136,7 @@ describe('ZenTao versions and registry filtering', () => {
         expect(getModule(name, { version })).toBeDefined();
       }
     }
-    for (const name of ['productplan', 'epic', 'requirement', 'testcase', 'release']) {
+    for (const name of ['productplan', 'epic', 'requirement', 'release']) {
       expect(getModuleAction(name, 'update')!.minVersion).toEqual(oldVersions);
     }
     expect(getModuleAction('file', 'create')!.minVersion).toEqual(oldVersions);
@@ -151,9 +151,13 @@ describe('ZenTao versions and registry filtering', () => {
     try {
       for (const [module, action, minimums, previous] of [
         ['system', 'get', ['22.4', 'biz13.4', 'max8.4', 'ipd5.4'], ['22.3', 'biz13.3', 'max8.3', 'ipd5.3']],
-        ['task', 'get', taskEffortVersions, ['21.9', 'biz12.7', 'max7.9', 'ipd4.9']],
-        ['task', 'start', taskEffortVersions, ['21.9', 'biz12.7', 'max7.9', 'ipd4.9']],
-        ['task', 'finish', taskEffortVersions, ['21.9', 'biz12.7', 'max7.9', 'ipd4.9']],
+        ['task', 'get', biz1271Versions, ['21.9', 'biz12.7', 'max7.9', 'ipd4.9']],
+        ['task', 'start', biz1271Versions, ['21.9', 'biz12.7', 'max7.9', 'ipd4.9']],
+        ['task', 'finish', biz1271Versions, ['21.9', 'biz12.7', 'max7.9', 'ipd4.9']],
+        ['testcase', 'get', biz1271Versions, ['21.9', 'biz12.7', 'max7.9', 'ipd4.9']],
+        ['testcase', 'update', biz1271Versions, ['21.9', 'biz12.7', 'max7.9', 'ipd4.9']],
+        ['testcase', 'delete', biz1271Versions, ['21.9', 'biz12.7', 'max7.9', 'ipd4.9']],
+        ['testcase', 'create', oldVersions, ['21.9', 'biz12.9', 'max7.9', 'ipd4.9']],
         ['story', 'submitReview', oldVersions, ['21.9', 'biz12.9', 'max7.9', 'ipd4.9']],
         ['story', 'review', latestVersions, ['22.6', 'biz13.6', 'max8.6', 'ipd5.6']],
         ['testtask', 'linkCase', testtaskVersions, ['22.1', 'biz13.1', 'max8.1', 'ipd5.1']],

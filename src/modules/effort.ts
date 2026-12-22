@@ -1,14 +1,13 @@
 import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
 import { ZentaoError } from '../misc/errors.js';
 import { getGlobalOptions } from '../misc/global-options.js';
-import { parseZentaoVersion } from '../misc/zentao-version.js';
+import { BIZ_12_7_1_MINIMUMS as minVersion, parseZentaoVersion } from '../misc/zentao-version.js';
 import { positiveID } from '../request/write-outcome.js';
 import { sortData } from '../utils/data.js';
 import { isRecord } from '../utils/object.js';
 import { parseRequestData } from './resolve.js';
 import type { ModuleActionRequest, ModuleActionRequestCallback, ModuleDefinition } from '../types/index.js';
 
-export const taskEffortVersions = ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'];
 const taskRoute = { path: '/tasks/{taskID}/recordWorkhour', pathParams: { taskID: '任务 ID' } };
 const editPath = '/tasks/{effortID}/editEffort';
 const properties = {
@@ -100,7 +99,6 @@ type JsonRequest = (info: Parameters<ModuleActionRequestCallback>[0], headers?: 
 
 /** 通过任务工时控制器读取和维护工时记录。 */
 export function effortModule(requestJSON: JsonRequest) {
-  const minVersion = taskEffortVersions;
   const read: ModuleActionRequestCallback = async info => {
     const raw = await requestJSON(info);
     if (info.options.raw || (isRecord(raw) && raw.status === 'fail')) return raw;
