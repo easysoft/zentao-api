@@ -1646,6 +1646,28 @@ export const BUILTIN_MODULES = [
                                     "type": "string"
                                 },
                                 "description": "白名单"
+                            },
+                            "storyType": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "启用的需求类型"
+                            },
+                            "auth": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "权限控制"
+                            },
+                            "taskDateLimit": {
+                                "type": "string",
+                                "description": "任务日期限制"
+                            },
+                            "code": {
+                                "type": "string",
+                                "description": "项目代号"
                             }
                         },
                         "required": [

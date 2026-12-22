@@ -396,3 +396,17 @@ test('system/update still accepts a complete request on servers without system/g
   expect(events).toEqual(['PUT']);
   expect(bodies).toEqual([{ name: 'New', children: [], desc: 'Details' }]);
 });
+
+test('project/update keeps enabled story types, authorization and task date policy', async () => {
+  const fields = {
+    name: 'Old', model: 'scrum', workflowGroup: 1, begin: '2026-01-01', end: '2026-11-30',
+    code: 'APP', taskDateLimit: 'limit',
+  };
+  const { bodies } = setup({ project: { ...fields, storyType: 'story,requirement', auth: 'extend,reset' } });
+  await request('project/update', { id: 7, name: 'New' });
+  await request('project/update', { id: 7, storyType: ['story'], data: { auth: [], taskDateLimit: 'auto' } });
+  expect(bodies).toEqual([
+    { ...fields, name: 'New', storyType: ['story', 'requirement'], auth: ['extend', 'reset'] },
+    { ...fields, storyType: ['story'], auth: [], taskDateLimit: 'auto' },
+  ]);
+});
