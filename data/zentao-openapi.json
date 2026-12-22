@@ -4817,6 +4817,51 @@
             }
         },
         "\/projects\/{projectID}": {
+            "get": {
+                "tags": [
+                    "Project"
+                ],
+                "summary": "获取项目详情",
+                "description": "获取项目详情",
+                "responses": {
+                    "200": {
+                        "description": "Success response",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "description": "状态(success 成功 | fail 失败)"
+                                        },
+                                        "project": {
+                                            "type": "object",
+                                            "description": "项目详情"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "TokenAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "projectID",
+                        "in": "path",
+                        "description": "项目ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ]
+            },
             "put": {
                 "tags": [
                     "Project"
@@ -4906,6 +4951,35 @@
                                     "PM": {
                                         "type": "string",
                                         "description": "项目负责人"
+                                    },
+                                    "desc": {
+                                        "type": "string",
+                                        "description": "项目描述"
+                                    },
+                                    "budget": {
+                                        "type": "number",
+                                        "description": "预算",
+                                        "format": "float"
+                                    },
+                                    "budgetUnit": {
+                                        "type": "string",
+                                        "description": "预算单位"
+                                    },
+                                    "days": {
+                                        "type": "integer",
+                                        "description": "可用工作日",
+                                        "format": "int32"
+                                    },
+                                    "acl": {
+                                        "type": "string",
+                                        "description": "访问控制"
+                                    },
+                                    "whitelist": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "description": "白名单"
                                     }
                                 },
                                 "required": [

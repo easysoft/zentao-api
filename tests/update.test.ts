@@ -196,3 +196,18 @@ test('build/update preserves branch and child build IDs from the matching detail
     { ...fields, name: 'B1', branch: [0], builds: [] },
   ]);
 });
+
+test('project/update keeps project settings without inventing product associations', async () => {
+  const original = {
+    model: 'scrum', workflowGroup: 1, begin: '2026-01-01', end: '2026-02-01',
+    parent: 3, PM: 'lead', budget: 35, budgetUnit: 'USD', days: 20, acl: 'private', desc: 'Original',
+  };
+  const { bodies, events } = setup({ project: { ...original, id: 7, name: 'Old', whitelist: 'qa,pm', status: 'doing' } });
+  await request('project/update', { id: 7, name: 'New' });
+  await request('project/update', { id: 7, parent: 0, products: [8], whitelist: [], budget: 0 });
+  expect(events).toEqual(['GET', 'PUT', 'GET', 'PUT']);
+  expect(bodies).toEqual([
+    { ...original, name: 'New', whitelist: ['qa', 'pm'] },
+    { ...original, name: 'Old', parent: 0, products: [8], whitelist: [], budget: 0 },
+  ]);
+});

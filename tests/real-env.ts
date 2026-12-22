@@ -740,6 +740,7 @@ describe('real ZenTao product API', () => {
       PM: actorAccount,
     });
     expectSuccess(projectUpdateResponse);
+    expect((await call('project/get', { id: requireProjectID() })).data).toMatchObject({ name: `${projectName} updated` });
 
     const projectListResponse = await apiRequest('Fetch project list', 'project/list', {
       browseType: 'all',

@@ -252,6 +252,7 @@
   "delete /products/{productID}": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "post /projects": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "get /projects": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
+  "get /projects/{projectID}": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "put /projects/{projectID}": {"resultObjectType": null,"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "delete /projects/{projectID}": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "post /executions": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},

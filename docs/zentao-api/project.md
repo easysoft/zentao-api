@@ -1,6 +1,6 @@
 # 项目 (project)
 
-项目管理，支持获取项目列表、获取项目集的项目列表、获取项目团队列表、获取项目成员列表、创建项目、关闭项目、创建项目需求、创建项目Bug、创建项目任务、创建项目风险、项目关联需求、修改项目、删除项目、维护项目成员
+项目管理，支持获取项目列表、获取项目集的项目列表、获取项目团队列表、获取项目成员列表、创建项目、关闭项目、创建项目需求、创建项目Bug、创建项目任务、创建项目风险、项目关联需求、获取项目详情、修改项目、删除项目、维护项目成员
 
 ## 动作概览
 
@@ -17,6 +17,7 @@
 | `createTask` | 创建项目任务 | `POST` | `/projects/{projectID}/tasks` |
 | `createRisk` | 创建项目风险 | `POST` | `/projects/{projectID}/risks` |
 | `linkStories` | 项目关联需求 | `POST` | `/projects/{projectID}/stories/link` |
+| `get` | 获取项目详情 | `GET` | `/projects/{projectID}` |
 | `update` | 修改项目 | `PUT` | `/projects/{projectID}` |
 | `delete` | 删除项目 | `DELETE` | `/projects/{projectID}` |
 | `members` | 维护项目成员 | `PUT` | `/projects/{projectID}/members` |
@@ -915,6 +916,42 @@ const result = await request("project/linkStories", {
   "storyType": "<string>"
 });
 ```
+## 获取项目详情
+
+- SDK 调用：`request("project/get", params)`
+- HTTP：`GET /projects/{projectID}`
+- 动作类型：`get`
+- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+
+### 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `projectID` | 项目ID |
+
+### 查询参数
+
+无查询参数。
+
+### 请求体
+
+无请求体。
+
+### 返回值
+
+- 返回形态：`object`
+- 对象类型：`project`
+- 结果字段：`project`
+
+### SDK 示例
+
+```ts
+import { request } from 'zentao-api';
+
+const result = await request("project/get", {
+  "projectID": 1
+});
+```
 ## 修改项目
 
 - SDK 调用：`request("project/update", params)`
@@ -978,6 +1015,35 @@ Schema:
     "PM": {
       "type": "string",
       "description": "项目负责人"
+    },
+    "desc": {
+      "type": "string",
+      "description": "项目描述 (HTML)"
+    },
+    "budget": {
+      "type": "number",
+      "description": "预算",
+      "format": "float"
+    },
+    "budgetUnit": {
+      "type": "string",
+      "description": "预算单位"
+    },
+    "days": {
+      "type": "integer",
+      "description": "可用工作日",
+      "format": "int32"
+    },
+    "acl": {
+      "type": "string",
+      "description": "访问控制"
+    },
+    "whitelist": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "白名单"
     }
   },
   "required": [
@@ -1028,7 +1094,15 @@ const result = await request("project/update", {
   ],
   "parent": 1,
   "workflowGroup": 1,
-  "PM": "<string>"
+  "PM": "<string>",
+  "desc": "<string>",
+  "budget": 1,
+  "budgetUnit": "<string>",
+  "days": 1,
+  "acl": "<string>",
+  "whitelist": [
+    "<string>"
+  ]
 });
 ```
 ## 删除项目

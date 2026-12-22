@@ -888,7 +888,7 @@ export const BUILTIN_MODULES = [
     {
         name: 'project',
         display: '项目',
-        description: '项目管理，支持获取项目列表、获取项目集的项目列表、获取项目团队列表、获取项目成员列表、创建项目、关闭项目、创建项目需求、创建项目Bug、创建项目任务、创建项目风险、项目关联需求、修改项目、删除项目、维护项目成员',
+        description: '项目管理，支持获取项目列表、获取项目集的项目列表、获取项目团队列表、获取项目成员列表、创建项目、关闭项目、创建项目需求、创建项目Bug、创建项目任务、创建项目风险、项目关联需求、获取项目详情、修改项目、删除项目、维护项目成员',
         actions: [
             {
                 name: 'list',
@@ -1519,6 +1519,19 @@ export const BUILTIN_MODULES = [
                     },
                 },
             }, {
+                name: 'get',
+                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                display: '获取项目详情',
+                type: 'get',
+                method: 'get',
+                path: '/projects/{projectID}',
+                resultType: 'object',
+                resultObjectType: 'project',
+                resultGetter: 'project',
+                pathParams: {
+                    projectID: '项目ID',
+                },
+            }, {
                 name: 'update',
                 minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
                 display: '修改项目',
@@ -1572,6 +1585,35 @@ export const BUILTIN_MODULES = [
                             "PM": {
                                 "type": "string",
                                 "description": "项目负责人"
+                            },
+                            "desc": {
+                                "type": "string",
+                                "description": "项目描述 (HTML)"
+                            },
+                            "budget": {
+                                "type": "number",
+                                "description": "预算",
+                                "format": "float"
+                            },
+                            "budgetUnit": {
+                                "type": "string",
+                                "description": "预算单位"
+                            },
+                            "days": {
+                                "type": "integer",
+                                "description": "可用工作日",
+                                "format": "int32"
+                            },
+                            "acl": {
+                                "type": "string",
+                                "description": "访问控制"
+                            },
+                            "whitelist": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "白名单"
                             }
                         },
                         "required": [
@@ -16801,6 +16843,7 @@ export type BuiltinActionMeta = {
         createTask: { resultType: 'object' };
         createRisk: { resultType: 'object' };
         linkStories: { resultType: 'text' };
+        get: { resultType: 'object' };
         update: { resultType: 'object' };
         delete: { resultType: 'text' };
         members: { resultType: 'text' };
