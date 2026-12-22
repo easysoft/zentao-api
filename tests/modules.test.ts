@@ -1348,9 +1348,17 @@ describe('high-level request', () => {
             project: 0,
             execution: 0,
             story: 0,
+            assignedTo: 'dev',
+            mailto: 'qa,pm',
+            deadline: '2026-12-31',
+            os: 'linux,windows',
+            browser: ['chrome', 'firefox'],
+            relatedBug: '8,9',
             // 以下字段不在 update body schema 中，不应被带入 PUT。
             status: 'active',
             resolvedBy: 'admin',
+            uid: 'previous-upload',
+            files: [{ id: 42 }],
           },
         });
       }
@@ -1377,6 +1385,12 @@ describe('high-level request', () => {
         project: 0,
         execution: 0,
         story: 0,
+        assignedTo: 'dev',
+        mailto: ['qa', 'pm'],
+        deadline: '2026-12-31',
+        os: ['linux', 'windows'],
+        browser: ['chrome', 'firefox'],
+        relatedBug: ['8', '9'],
       });
       // schema 之外的字段不会被填充。
       expect(putBody).not.toHaveProperty('status');
@@ -1571,13 +1585,13 @@ describe('high-level request', () => {
     }
   });
 
-  test('autoFill keeps user-provided params.data fields over current values', async () => {
+  test.each(['object', 'JSON'])('autoFill respects explicit Bug edits and clears with %s data', async format => {
     let putBody: Record<string, unknown> | undefined;
     const server = createMockServer(async (req) => {
       if (req.method === 'GET') {
         return Response.json({
           status: 'success',
-          bug: { id: 7, title: 'old title', severity: 2, pri: 1 },
+          bug: { id: 7, title: 'old title', severity: 2, pri: 1, assignedTo: 'dev', mailto: 'qa,pm', deadline: '2026-12-31' },
         });
       }
       putBody = (await req.json()) as Record<string, unknown>;
@@ -1588,10 +1602,12 @@ describe('high-level request', () => {
       const client = new ZentaoClient({ baseUrl: server.url.toString() });
       setGlobalOptions({ client });
 
-      await request('bug/update', { id: 7, data: { severity: 4 } }, { autoFill: true });
+      const data = { severity: 4, mailto: [] };
+      await request('bug/update', {
+        id: 7, assignedTo: '', deadline: '', mailto: ['other'], data: format === 'JSON' ? JSON.stringify(data) : data,
+      }, { autoFill: true });
 
-      // params.data 中的 severity 优先于现值，未传的 title/pri 用现值补齐。
-      expect(putBody).toMatchObject({ title: 'old title', severity: 4, pri: 1 });
+      expect(putBody).toEqual({ title: 'old title', severity: 4, pri: 1, assignedTo: '', deadline: '', mailto: [] });
     } finally {
       server.stop();
     }

@@ -355,6 +355,38 @@ Schema:
     "assignedTo": {
       "type": "string",
       "description": "指派给"
+    },
+    "mailto": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "抄送给"
+    },
+    "deadline": {
+      "type": "string",
+      "description": "截止日期"
+    },
+    "os": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "操作系统"
+    },
+    "browser": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "浏览器"
+    },
+    "relatedBug": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "相关Bug编号"
     }
   }
 }
@@ -402,7 +434,20 @@ const result = await request("bug/update", {
   "project": 1,
   "execution": 1,
   "story": 1,
-  "assignedTo": "<string>"
+  "assignedTo": "<string>",
+  "mailto": [
+    "<string>"
+  ],
+  "deadline": "<string>",
+  "os": [
+    "<string>"
+  ],
+  "browser": [
+    "<string>"
+  ],
+  "relatedBug": [
+    "<string>"
+  ]
 });
 ```
 ## 修改Bug模块
