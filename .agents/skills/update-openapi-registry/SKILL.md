@@ -5,7 +5,7 @@ description: 处理 zentao-api 的 OpenAPI 与模块注册库更新：比较 ope
 
 # 更新 OpenAPI 注册库
 
-从 `zentao-api` 仓库根目录执行流程，遵守项目 `AGENTS.md`，只使用 Bun 运行项目脚本。保留用户已有改动；默认不暂存、提交、推送、发布或生成文档，除非用户明确要求。
+从 `zentao-api` 仓库根目录执行流程，遵守项目 `AGENTS.md`，只使用 Bun 运行项目脚本。保留用户已有改动；默认不暂存、提交、推送或发布，除非用户明确要求。注册表有变化时，运行 `bun run docs:generate` 更新受 Git 跟踪的生成文档，与注册表改动一起交付。
 
 ## 1. 确认范围和状态
 
