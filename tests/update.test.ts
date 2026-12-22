@@ -257,9 +257,9 @@ test('testcase/update retains stages, linked cases and the original classificati
   ]);
 });
 
-test('todo/update retains priority, status and the private flag', async () => {
+test.each(['22.5', '22.6', '23.1'])('todo/update retains priority, status and the private flag on %s', async version => {
   const detail = { name: 'Old', date: '20261210', type: 'custom', pri: 1, private: 1, status: 'doing' };
-  const { bodies } = setup({ todo: { ...detail, id: 7, account: 'dev' } });
+  const { bodies } = setup({ todo: { ...detail, id: 7, account: 'dev' } }, version);
   await request('todo/update', { id: 7, name: 'New' });
   await request('todo/update', { id: 7, pri: 3, data: { private: 0, status: 'wait' } });
   expect(bodies).toEqual([

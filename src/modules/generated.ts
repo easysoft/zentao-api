@@ -11642,7 +11642,7 @@ export const BUILTIN_MODULES = [
                 },
             }, {
                 name: 'get',
-                minVersion: ['22.7', 'biz13.7', 'max8.7', 'ipd5.7'],
+                minVersion: ['22.5', 'biz13.5', 'max8.5', 'ipd5.5'],
                 display: '获取待办详情',
                 type: 'get',
                 method: 'get',

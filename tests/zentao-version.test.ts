@@ -109,8 +109,8 @@ describe('ZenTao versions and registry filtering', () => {
     expect(actions).toHaveLength(374);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(oldVersions))).toHaveLength(111);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(testtaskVersions))).toHaveLength(2);
-    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(newVersions))).toHaveLength(124);
-    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(latestVersions))).toHaveLength(134);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(newVersions))).toHaveLength(125);
+    expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(latestVersions))).toHaveLength(133);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(fileReadVersions))).toHaveLength(1);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(version23))).toHaveLength(2);
     expect(getModule('db')!.actions.every(action => JSON.stringify(action.minVersion)
