@@ -40,6 +40,7 @@ afterEach(() => {
 describe('task effort API v2', () => {
   test('forwards left on task start and finish only when explicitly provided', async () => {
     const calls = mockEfforts();
+    setGlobalOptions({ version: 'biz12.7.1' });
     const realStarted = '2026-11-02 09:00:00';
     const params = { id: 12, realStarted, finishedDate: '2026-11-02 10:00:00', currentConsumed: 1 };
     await request('task/start', { id: 12, realStarted, consumed: 1, left: 6 });

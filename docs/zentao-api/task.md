@@ -235,7 +235,7 @@ const result = await request("task/create", {
 - SDK 调用：`request("task/get", params)`
 - HTTP：`GET /tasks/{taskID}`
 - 动作类型：`get`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -688,7 +688,7 @@ const result = await request("task/close", {
 - SDK 调用：`request("task/finish", params)`
 - HTTP：`PUT /tasks/{taskID}/finish`
 - 动作类型：`action`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -789,7 +789,7 @@ const result = await request("task/finish", {
 - SDK 调用：`request("task/start", params)`
 - HTTP：`PUT /tasks/{taskID}/start`
 - 动作类型：`action`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 

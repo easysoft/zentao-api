@@ -1,6 +1,6 @@
 import { extendModuleAction, defineModules, defineModuleActions } from './define.js';
 import { caselibModule } from './caselib.js';
-import { effortModule } from './effort.js';
+import { effortModule, taskEffortVersions } from './effort.js';
 import { extractResult } from './resolve.js';
 import { snapshotToMarkdown } from '../utils/doc-helper/markdown.js';
 import { documentImageUrls } from '../utils/html.js';
@@ -403,8 +403,12 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     },
   });
 
+  // Biz 12.7.1 可通过 API v2 开始、完成任务，并回读任务当前剩余工时。
+  extendModuleAction('task', 'get', { minVersion: taskEffortVersions });
+  extendModuleAction('task', 'start', { minVersion: taskEffortVersions });
   // 完成表单接受 left，但服务端生成的完成日志仍会把剩余工时记为 0。
   extendModuleAction('task', 'finish', {
+    minVersion: taskEffortVersions,
     requestBody: {
       schema: {
         properties: {

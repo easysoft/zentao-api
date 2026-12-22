@@ -131,7 +131,7 @@ const revised = await request('effort/123');
 
 Biz 12.7.1 的任务工时删除接口会因剩余工时的返回类型报错。SDK 在该版本使用 `DELETE /efforts/{effortID}`，需要日志删除权限。删除最后一条工时后，任务消耗归零，状态和剩余工时可能保留原值。
 
-`task/start` 和 `task/finish` 都支持显式传入 `left`。IPD 6.1 上，单人任务完成后，任务详情保留传入的 `left`，自动生成的完成日志将剩余工时记为 `0`。要登记尚未完成的工作，请用 `effort/create`。
+`task/start` 和 `task/finish` 都支持显式传入 `left`。在开源版 22.2、Biz 12.7.1 和 IPD 6.1 的单人任务上，完成后通过 `task/get` 仍可读到传入的 `left`，自动生成的完成日志将剩余工时记为 `0`。要登记尚未完成的工作，请用 `effort/create`。
 
 ## 研发需求评审
 

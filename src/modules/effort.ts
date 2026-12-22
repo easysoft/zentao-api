@@ -8,7 +8,7 @@ import { isRecord } from '../utils/object.js';
 import { parseRequestData } from './resolve.js';
 import type { ModuleActionRequest, ModuleActionRequestCallback, ModuleDefinition } from '../types/index.js';
 
-const minVersion = ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'];
+export const taskEffortVersions = ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'];
 const taskRoute = { path: '/tasks/{taskID}/recordWorkhour', pathParams: { taskID: '任务 ID' } };
 const editPath = '/tasks/{effortID}/editEffort';
 const properties = {
@@ -100,6 +100,7 @@ type JsonRequest = (info: Parameters<ModuleActionRequestCallback>[0], headers?: 
 
 /** 通过任务工时控制器读取和维护工时记录。 */
 export function effortModule(requestJSON: JsonRequest) {
+  const minVersion = taskEffortVersions;
   const read: ModuleActionRequestCallback = async info => {
     const raw = await requestJSON(info);
     if (info.options.raw || (isRecord(raw) && raw.status === 'fail')) return raw;
