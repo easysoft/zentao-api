@@ -27,6 +27,7 @@ SDK 已知错误码到默认消息的映射表。
 | <a id="property-e_invalid_action"></a> `E_INVALID_ACTION` | `"Unknown action: {module}-{action}"` | `'Unknown action: {module}-{action}'` |
 | <a id="property-e_invalid_action_definition"></a> `E_INVALID_ACTION_DEFINITION` | `"Invalid module action definition."` | `'Invalid module action definition.'` |
 | <a id="property-e_invalid_base_url"></a> `E_INVALID_BASE_URL` | `"Invalid ZenTao baseUrl."` | `'Invalid ZenTao baseUrl.'` |
+| <a id="property-e_invalid_login_response"></a> `E_INVALID_LOGIN_RESPONSE` | `"Invalid ZenTao login response."` | `'Invalid ZenTao login response.'` |
 | <a id="property-e_invalid_module"></a> `E_INVALID_MODULE` | `"Unknown module: {module}"` | `'Unknown module: {module}'` |
 | <a id="property-e_invalid_module_definition"></a> `E_INVALID_MODULE_DEFINITION` | `"Invalid module definition."` | `'Invalid module definition.'` |
 | <a id="property-e_invalid_param"></a> `E_INVALID_PARAM` | `"Invalid value for parameter {param}: {value}"` | `'Invalid value for parameter {param}: {value}'` |

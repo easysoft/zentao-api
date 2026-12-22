@@ -15,6 +15,7 @@ export const ERRORS = {
   E_ABORTED: 'Request was aborted.',
   E_INSECURE_BROWSER: 'The insecure option is only supported in Node.js runtimes.',
   E_LOGIN_FAILED: 'ZenTao login failed.',
+  E_INVALID_LOGIN_RESPONSE: 'Invalid ZenTao login response.',
   E_INVALID_ZENTAO_CONFIG: 'ZenTao configuration must be an object with a non-empty version.',
   E_INVALID_ZENTAO_VERSION: 'Invalid ZenTao version: {version}',
   E_UNSUPPORTED_ZENTAO_VERSION: 'Action {action} does not support ZenTao {version}; minimum versions: {minVersion}',

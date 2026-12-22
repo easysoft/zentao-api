@@ -216,7 +216,8 @@
 
 #### Throws
 
-`E_LOGIN_FAILED` —— 服务端返回 `status !== "success"` 或缺失 token；
+服务端明确返回 `status: "fail"` 时抛出 `E_LOGIN_FAILED`。
+  响应格式无效或登录成功时未返回非空字符串 Token，抛出 `E_INVALID_LOGIN_RESPONSE`。
   也可能因底层 [ZentaoClient.request](#request) 而抛出 HTTP/网络/超时错误。
 
 ***

@@ -342,7 +342,55 @@ describe('ZentaoClient edge cases', () => {
     }
   });
 
-  test('login rejects when the API does not return a token', async () => {
+  test.each([
+    ['an empty body', ''],
+    ['JSON null', 'null'],
+    ['truncated JSON', '{"status":"success","token":"private-token"'],
+    ['an HTML page', '<html>Sign in</html>'],
+    ['an array', '[]'],
+    ['a missing status', '{"token":"private-token"}'],
+    ['an unknown status', '{"status":"ok","token":"private-token"}'],
+    ['a missing token', '{"status":"success"}'],
+    ['a null token', '{"status":"success","token":null}'],
+    ['an empty token', '{"status":"success","token":""}'],
+    ['a blank token', '{"status":"success","token":"   "}'],
+    ['a numeric token', '{"status":"success","token":123}'],
+    ['an object token', '{"status":"success","token":{}}'],
+  ])('login rejects %s before requesting the site configuration', async (_label, body) => {
+    const paths: string[] = [];
+    const server = createMockServer(req => {
+      paths.push(new URL(req.url).pathname);
+      return new Response(body);
+    });
+
+    try {
+      const client = new ZentaoClient(server.url.toString());
+      await expect(client.login('admin', 'secret')).rejects.toMatchObject({
+        name: 'ZentaoError',
+        code: 'E_INVALID_LOGIN_RESPONSE',
+        details: undefined,
+      });
+      expect(paths).toEqual(['/api.php/v2/users/login']);
+    } finally {
+      server.stop();
+    }
+  });
+
+  test('login preserves HTTP errors even when the response is HTML', async () => {
+    const server = createMockServer(() => new Response('<html>Unauthorized</html>', { status: 401 }));
+
+    try {
+      const client = new ZentaoClient(server.url.toString());
+      await expect(client.login('admin', 'secret')).rejects.toMatchObject({
+        code: 'E_HTTP_ERROR',
+        details: expect.objectContaining({ status: 401 }),
+      });
+    } finally {
+      server.stop();
+    }
+  });
+
+  test('login reports an explicit server rejection as an authentication failure', async () => {
     const server = createMockServer(() => Response.json({ status: 'fail', message: 'bad account' }));
 
     try {

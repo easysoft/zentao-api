@@ -508,6 +508,28 @@ describe('profile server configuration cache', () => {
     } finally { server.stop(true); }
   });
 
+  test('an invalid login response preserves the active token and saved profile', async () => {
+    const tokens: Array<string | null> = [];
+    const server = createMockServer(req => {
+      const url = new URL(req.url);
+      if (url.pathname.endsWith('/users/login')) return Response.json({ status: 'success', token: 123 });
+      if (url.searchParams.has('mode')) return Response.json(savedConfig('22.5'));
+      tokens.push(req.headers.get('Token'));
+      return Response.json({ status: 'success' });
+    });
+    try {
+      setGlobalOptions({ persistProfiles: true, skipVersionCheckOnConfigError: true });
+      const first = await addProfile({ server: server.url.toString(), account: 'first', token: 'old-token' });
+      const client = await ZentaoClient.fromProfile(first.key);
+      const before = await getProfile();
+      await expect(client.login('second', 'password')).rejects.toMatchObject({ code: 'E_INVALID_LOGIN_RESPONSE' });
+      expect(await getAllProfiles()).toHaveLength(1);
+      expect(await getProfile()).toEqual(before);
+      await client.get('/products');
+      expect(tokens).toEqual(['old-token']);
+    } finally { server.stop(true); }
+  });
+
   test('does not save failed logins or update a previously bound account during another login', async () => {
     let unavailable = true;
     const server = createMockServer(req => {

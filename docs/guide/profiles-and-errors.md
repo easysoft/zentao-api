@@ -243,6 +243,8 @@ const receipt = await request('bug/create', params, {
 | `E_TIMEOUT` | 请求超时。 |
 | `E_INSECURE_BROWSER` | 浏览器运行时使用了 `insecure`。 |
 | `E_INVALID_BASE_URL` | `baseUrl` 不是合法的 http/https URL，或带有查询/锚点。 |
+| `E_LOGIN_FAILED` | 登录接口明确返回 `status: "fail"`。 |
+| `E_INVALID_LOGIN_RESPONSE` | 登录响应为空、格式异常，或返回成功但缺少有效的 Token。客户端保留原有 Token 和账号配置。 |
 | `E_INVALID_MODULE` | 模块不存在。 |
 | `E_INVALID_ACTION` | 模块动作不存在。 |
 | `E_INVALID_ZENTAO_CONFIG` | 配置响应不是包含非空 `version` 的对象。 |

@@ -14,7 +14,6 @@ import type {
   FromProfileOptions,
   GetZentaoConfigOptions,
   HttpMethod,
-  LoginResponse,
   ServerConfig,
   ZentaoClientOptions,
   ZentaoProfileConfig,
@@ -466,13 +465,16 @@ export class ZentaoClient {
    * @param account - 禅道用户账号。
    * @param password - 禅道用户密码（明文，仅在传输层 TLS 内使用）。
    * @returns 登录成功后返回的 API Token。
-   * @throws {ZentaoError} `E_LOGIN_FAILED` —— 服务端返回 `status !== "success"` 或缺失 token；
+   * @throws {ZentaoError} 服务端明确返回 `status: "fail"` 时抛出 `E_LOGIN_FAILED`。
+   *   响应格式无效或登录成功时未返回非空字符串 Token，抛出 `E_INVALID_LOGIN_RESPONSE`。
    *   也可能因底层 {@link ZentaoClient.request} 而抛出 HTTP/网络/超时错误。
    */
   async login(account: string, password: string): Promise<string> {
-    const response = await this.post<LoginResponse>('/users/login', { account, password });
-    if (response.status !== 'success' || !response.token) {
-      throw new ZentaoError('E_LOGIN_FAILED');
+    const response = await this.post<unknown>('/users/login', { account, password });
+    if (!isRecord(response)) throw new ZentaoError('E_INVALID_LOGIN_RESPONSE');
+    if (response.status === 'fail') throw new ZentaoError('E_LOGIN_FAILED');
+    if (response.status !== 'success' || typeof response.token !== 'string' || !response.token.trim()) {
+      throw new ZentaoError('E_INVALID_LOGIN_RESPONSE');
     }
     const globals = getGlobalOptions();
     let serverConfig: ServerConfig | undefined;
