@@ -6582,6 +6582,16 @@ export const BUILTIN_MODULES = [
                                 "type": "integer",
                                 "description": "关联对象",
                                 "format": "int32"
+                            },
+                            "project": {
+                                "type": "integer",
+                                "description": "所属项目",
+                                "format": "int32"
+                            },
+                            "execution": {
+                                "type": "integer",
+                                "description": "所属执行",
+                                "format": "int32"
                             }
                         },
                         "required": [

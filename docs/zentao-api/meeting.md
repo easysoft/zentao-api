@@ -411,6 +411,16 @@ Schema:
       "type": "integer",
       "description": "关联对象",
       "format": "int32"
+    },
+    "project": {
+      "type": "integer",
+      "description": "所属项目",
+      "format": "int32"
+    },
+    "execution": {
+      "type": "integer",
+      "description": "所属执行",
+      "format": "int32"
     }
   },
   "required": [
@@ -465,7 +475,9 @@ const result = await request("meeting/update", {
   "room": 1,
   "dept": 1,
   "objectType": "<string>",
-  "objectID": 1
+  "objectID": 1,
+  "project": 1,
+  "execution": 1
 });
 ```
 ## 删除会议

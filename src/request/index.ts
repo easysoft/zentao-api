@@ -172,7 +172,14 @@ async function autoFillUpdateParams(
         fillTestcaseSteps(filled, data, current.steps);
         continue;
       }
-      filled[key] = current[key];
+      const value = current[key];
+      // 会议详情把日期和时分秒分开返回，编辑时服务端从 begin 重新计算会议日期。
+      if (module.name === 'meeting' && action.name === 'update' && (key === 'begin' || key === 'end')
+        && current.date && typeof value === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(value)) {
+        filled[key] = `${current.date} ${value}`;
+      } else {
+        filled[key] = value;
+      }
     }
   }
   return filled;

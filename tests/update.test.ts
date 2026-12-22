@@ -267,3 +267,16 @@ test('todo/update retains priority, status and the private flag', async () => {
     { ...detail, pri: 3, private: 0, status: 'wait' },
   ]);
 });
+
+test('meeting/update preserves the calendar date, project and execution when renaming a meeting', async () => {
+  const fields = { project: 8, execution: 12, mode: 'online', host: 'qa', participant: ['qa', 'pm'] };
+  const meeting = { ...fields, name: 'Old', date: '2026-12-01', begin: '09:30:00', end: '10:00:00' };
+  const { bodies } = setup({ meeting });
+  await request('meeting/update', { id: 7, name: 'New' });
+  await request('meeting/update', { id: 7, project: 0, execution: 0, data: { begin: '2026-12-02 08:00', end: '2026-12-02 09:00' } });
+  meeting.begin = '2026-12-01 09:30:00';
+  await request('meeting/update', { id: 7, name: 'New' });
+  expect(bodies[0]).toEqual({ ...fields, name: 'New', begin: '2026-12-01 09:30:00', end: '2026-12-01 10:00:00' });
+  expect(bodies[1]).toEqual({ ...fields, name: 'Old', project: 0, execution: 0, begin: '2026-12-02 08:00', end: '2026-12-02 09:00' });
+  expect(bodies[2]).toEqual(bodies[0]);
+});
