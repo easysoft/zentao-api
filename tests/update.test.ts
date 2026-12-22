@@ -421,3 +421,17 @@ test('product/update keeps permission groups, planning owners, code and status',
     { ...original, code: '', groups: [], PMT: ['pm'] },
   ]);
 });
+
+test('execution/update keeps the original team, stage settings, status and description', async () => {
+  const original = {
+    name: 'Old', code: 'DEV', begin: '2026-01-01', end: '2026-01-31', team: 'Engineering',
+    status: 'doing', desc: '<p>Original</p>', attribute: 'dev', percent: 25.5,
+  };
+  const { bodies } = setup({ execution: { ...original, percent: '25.50', progress: 10, teamCount: 4 } });
+  await request('execution/update', { id: 7, name: 'New' });
+  await request('execution/update', { id: 7, percent: 0, data: { desc: '', team: 'QA' } });
+  expect(bodies).toEqual([
+    { ...original, name: 'New' },
+    { ...original, percent: 0, desc: '', team: 'QA' },
+  ]);
+});

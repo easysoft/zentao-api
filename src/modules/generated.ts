@@ -2303,6 +2303,31 @@ export const BUILTIN_MODULES = [
                                     "type": "string"
                                 },
                                 "description": "白名单"
+                            },
+                            "team": {
+                                "type": "string",
+                                "description": "团队名称"
+                            },
+                            "code": {
+                                "type": "string",
+                                "description": "执行代号"
+                            },
+                            "status": {
+                                "type": "string",
+                                "description": "执行状态"
+                            },
+                            "desc": {
+                                "type": "string",
+                                "description": "执行描述 (HTML)"
+                            },
+                            "attribute": {
+                                "type": "string",
+                                "description": "阶段类型"
+                            },
+                            "percent": {
+                                "type": "number",
+                                "description": "工作量占比",
+                                "format": "float"
                             }
                         },
                         "required": [
