@@ -125,6 +125,33 @@ await request('story/review', { storyID: 17, result: 'pass' }, { client: reviewe
 
 省略 `assignedTo`、`pri` 或 `estimate` 时，SDK 会先读一次需求详情，保留缺省字段的当前值。显式传齐这三个字段时只发送评审请求。`reviewedDate` 默认为客户端当前本地时间，也可显式传入。
 
+## 管理用例库
+
+`caselib/list` 返回当前账号可见的库名和 ID。`caselib/browse` 分页返回指定库中的用例。库内模块可通过 `caselib/modules` 查询，无需先查产品模块。
+
+```ts
+const libraries = await request('caselib/list');
+const library = await request('caselib/12');
+const cases = await request('caselib/browse', { libID: 12, pageID: 1, recPerPage: 20 });
+
+await request('caselib/update', { id: 12, name: '移动端回归' }, { autoFill: true });
+await request('caselib/createCase', {
+  libID: 12, title: '保存设置', type: 'feature',
+  steps: ['修改语言', '保存'], expects: ['可选中文', '显示保存成功'],
+});
+await request('caselib/import', {
+  libID: 12,
+  cases: [
+    { title: '正常登录', type: 'feature', steps: ['输入正确的账号和密码'], expects: ['进入首页'] },
+    { title: '密码错误', type: 'feature', steps: ['输入错误的密码'], expects: ['提示密码错误'] },
+  ],
+});
+```
+
+`caselib/import` 只新增结构化用例。请先把 Excel 等文件解析成 `cases` 数组。无步骤的用例也可使用 `caselib/batchCreateCase`。保存后通过 `caselib/browse` 查询用例 ID，用 `caselib/viewCase` 读取步骤，用 `testcase/update` 和 `testcase/delete` 编辑或删除用例。
+
+`caselib/create` 在部分版本会收到空响应。SDK 会比较创建前后的库列表来确认新增 ID。若 `writeOutcome` 为 `unknown`，请先查询库列表再决定是否重试。
+
 ## 测试单关联用例并指派执行人
 
 先把用例的指定版本关联到测试单，再按用例 ID 指派执行人。下例将用例 42 的第 2 版和用例 53 的第 1 版关联到测试单 17，并将用例 42 指派给 `lisi`。

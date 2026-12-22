@@ -167,6 +167,10 @@
         "link": "/zentao-api/knowledge"
       },
       {
+        "text": "用例库 (caselib)",
+        "link": "/zentao-api/caselib"
+      },
+      {
         "text": "系统设置 (setting)",
         "link": "/zentao-api/setting"
       },

@@ -227,6 +227,7 @@ export type ModuleName =
   | 'requirement'
   | 'bug'
   | 'testcase'
+  | 'caselib'
   | 'task'
   | 'feedback'
   | 'ticket'

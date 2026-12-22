@@ -42,6 +42,38 @@ export function registerExtendedRealEnvTests(ctx: RealEnvContext): void {
     requestName: api, params: { projectID: project(), browseType: 'all', recPerPage: 1000 }, field, value,
   });
 
+  test('manages a private case library and imports cases with steps', async () => {
+    const library = { name: name() + ' library', desc: 'Temporary library', acl: 'private', whitelist: [account()] };
+    const libID = await createTracked('caselib/create', library, 'caselib/delete');
+    contains(await getList('caselib/list'), libID);
+    const renamed = library.name + ' updated';
+    await call('caselib/update', { id: libID, ...library, name: renamed });
+    expect(await getRecord('caselib/get', libID)).toMatchObject({ name: renamed, acl: 'private', desc: library.desc });
+    contains(await getList('caselib/modules', { libID }), 0);
+    const cases = [];
+    for (const action of ['createCase', 'batchCreateCase', 'import'] as const) {
+      const title = name() + ' ' + action;
+      const row = { title, type: 'feature', pri: 2, ...(action === 'batchCreateCase' ? {} : {
+        steps: ['Open', 'Save'], expects: ['Ready', 'Done'],
+      }) };
+      const id = await createTracked(`caselib/${action}`, { libID, ...(action === 'createCase' ? row : { cases: [row] }) },
+        'testcase/delete', { requestName: 'caselib/browse', params: { libID }, field: 'title', value: title });
+      cases.push(id);
+      const detail = record((await call('caselib/viewCase', { caseID: id })).data);
+      expect(detail.title).toBe(title);
+      expect(Number(detail.lib)).toBe(libID);
+      if (action !== 'batchCreateCase') {
+        expect(detail.steps).toMatchObject([{ desc: 'Open', expect: 'Ready' }, { desc: 'Save', expect: 'Done' }]);
+      }
+    }
+    const rows = await getList('caselib/browse', { libID });
+    for (const id of cases) {
+      contains(rows, id);
+      await deleteTracked('testcase/delete', id);
+    }
+    await deleteTracked('caselib/delete', libID);
+  }, 60000);
+
   test('creates and updates a product application', async () => {
     const title = `${name()} extra application`;
     const response = await call('system/create', { productID: product(), name: title, integrated: 0, children: [] });

@@ -1,4 +1,5 @@
 import { extendModuleAction, defineModules, defineModuleActions } from './define.js';
+import { caselibModule } from './caselib.js';
 import { extractResult } from './resolve.js';
 import { snapshotToMarkdown } from '../utils/doc-helper/markdown.js';
 import { documentImageUrls } from '../utils/html.js';
@@ -196,6 +197,8 @@ const requestCoderJSON: ModuleActionRequestCallback = async info => {
  * @internal
  */
 export function applyBuiltinOverrides(request: typeof moduleRequest): void {
+  defineModules(caselibModule(requestJSON));
+
   defineModules({
     name: 'setting',
     display: '系统设置',
