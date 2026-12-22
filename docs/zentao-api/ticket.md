@@ -493,6 +493,11 @@ Schema:
     "keywords": {
       "type": "string",
       "description": "关键词"
+    },
+    "activatedCount": {
+      "type": "integer",
+      "description": "激活次数",
+      "format": "int32"
     }
   }
 }
@@ -542,7 +547,8 @@ const result = await request("ticket/update", {
   "mailto": [
     "<string>"
   ],
-  "keywords": "<string>"
+  "keywords": "<string>",
+  "activatedCount": 1
 });
 ```
 ## 删除工单

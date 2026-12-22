@@ -7747,6 +7747,11 @@ export const BUILTIN_MODULES = [
                             "keywords": {
                                 "type": "string",
                                 "description": "关键词"
+                            },
+                            "activatedCount": {
+                                "type": "integer",
+                                "description": "激活次数",
+                                "format": "int32"
                             }
                         }
                     },

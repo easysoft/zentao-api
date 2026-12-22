@@ -167,6 +167,18 @@ test('ticket/update preserves priority, estimate and CC on older servers', async
   expect(bodies[1]).toMatchObject({ pri: 4, estimate: 0, mailto: [] });
 });
 
+test.each([0, 3])('ticket/update preserves the existing activation count of %i', async activatedCount => {
+  const { bodies } = setup({ ticket: {
+    title: 'Old', activatedCount, activatedBy: 'dev', activatedDate: '2026-12-22', status: 'active',
+  } }, 'ipd6.1');
+  await request('ticket/update', { id: 7, title: 'New' });
+  await request('ticket/update', { id: 7, data: { activatedCount: 0 } });
+  expect(bodies).toEqual([
+    { title: 'New', activatedCount },
+    { title: 'Old', activatedCount: 0 },
+  ]);
+});
+
 test('feedback/update preserves notification and visibility settings without reassigning', async () => {
   const fields = { product: 3, public: 0, notify: 1, notifyEmail: 'qa@example.test', pri: 1, keywords: 'login' };
   const { bodies } = setup({ feedback: { ...fields, assignedTo: 'old', mailto: ['qa', 'pm'], title: 'Old' } });
