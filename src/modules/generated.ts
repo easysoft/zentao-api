@@ -4782,7 +4782,7 @@ export const BUILTIN_MODULES = [
                 },
             }, {
                 name: 'get',
-                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                minVersion: ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'],
                 display: '获取测试用例详情',
                 type: 'get',
                 method: 'get',
@@ -4795,7 +4795,7 @@ export const BUILTIN_MODULES = [
                 },
             }, {
                 name: 'update',
-                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                minVersion: ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'],
                 display: '修改测试用例',
                 type: 'update',
                 method: 'put',
@@ -4952,7 +4952,7 @@ export const BUILTIN_MODULES = [
                 },
             }, {
                 name: 'delete',
-                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                minVersion: ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'],
                 display: '删除测试用例',
                 type: 'delete',
                 method: 'delete',
@@ -5139,7 +5139,7 @@ export const BUILTIN_MODULES = [
                 },
             }, {
                 name: 'get',
-                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                minVersion: ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'],
                 display: '获取任务详情',
                 type: 'get',
                 method: 'get',
@@ -5370,7 +5370,7 @@ export const BUILTIN_MODULES = [
                 },
             }, {
                 name: 'finish',
-                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                minVersion: ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'],
                 display: '完成任务',
                 type: 'action',
                 method: 'put',
@@ -5429,7 +5429,7 @@ export const BUILTIN_MODULES = [
                 },
             }, {
                 name: 'start',
-                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                minVersion: ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'],
                 display: '启动任务',
                 type: 'action',
                 method: 'put',
