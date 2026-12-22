@@ -77,6 +77,7 @@ describe('caselib API v2', () => {
   test('uses both path and query IDs and preserves private settings during a partial edit', async () => {
     const lib = { id: 12, name: 'QA', acl: 'private', desc: 'keep', whitelist: 'a,b' };
     const calls = mockApi({ status: 'success', lib }, { status: 'success', lib });
+    setGlobalOptions({ version: 'ipd6.1' });
     expect((await request('caselib/12')).data).toEqual(lib);
     await request('caselib/update', { id: 12, data: { name: 'Renamed' } }, { autoFill: true });
     await request('caselib/delete', { libID: 12 });
@@ -88,13 +89,29 @@ describe('caselib API v2', () => {
     ]);
   });
 
+  test('edits 22.2 libraries without ACL fields and refuses to publish a requested private library', async () => {
+    const calls = mockApi({ status: 'success', lib: { id: 12, name: 'QA', desc: 'keep' } });
+    await request('caselib/update', { id: 12, name: 'Renamed' }, { autoFill: true });
+    expect(calls[1].body).toEqual({ name: 'Renamed', desc: 'keep' });
+    for (const version of ['22.2', '23.0', 'biz14.0', 'max9.0', 'ipd6.0']) {
+      setGlobalOptions({ version });
+      await expect(request('caselib/create', { name: 'Private', acl: 'private' })).rejects.toMatchObject({
+        code: 'E_UNSUPPORTED_ZENTAO_VERSION', writeOutcome: 'not-sent',
+      });
+    }
+    setGlobalOptions({ version: '23.1' });
+    await expect(request('caselib/update', { id: 12, name: 'QA' })).rejects.toMatchObject({ code: 'E_MISSING_PARAM' });
+    await expect(request('caselib/create', { name: 'QA', acl: 'privte' })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
+    expect(calls).toHaveLength(2);
+  });
+
   test('recovers only a unique new ID from an empty create response without repeating the POST', async () => {
     const old = { status: 'success', libraries: { 4: 'Old' } };
     const created = { status: 'success', libraries: { 4: 'Old', 7: 'New' } };
     const calls = mockApi(old, new Response(''), created, created, new Response(''),
       old, new Response(''), { status: 'success', libraries: { 7: 'New', 8: 'New' } },
       old, { status: 'fail', message: 'Duplicate' }, old, { status: 'success', id: 9 });
-    const create = () => request('caselib/create', { name: 'New', acl: 'private' }, { throwOnFail: false });
+    const create = () => request('caselib/create', { name: 'New' }, { throwOnFail: false });
     expect(await create()).toMatchObject({ status: 'success', data: { id: 7 }, writeOutcome: 'confirmed' });
     expect(await create()).toMatchObject({ status: 'fail', writeOutcome: 'unknown' });
     expect(await create()).toMatchObject({ status: 'fail', writeOutcome: 'unknown' });

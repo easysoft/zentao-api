@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { generateKeyPairSync, randomUUID } from 'node:crypto';
-import type { ResponseData } from '../src/index';
+import { getGlobalOptions, type ResponseData } from '../src/index';
+import { supportsCaselibAcl } from '../src/modules/caselib';
 
 type API = `${string}/${string}`;
 type Params = Record<string, unknown>;
@@ -42,13 +43,17 @@ export function registerExtendedRealEnvTests(ctx: RealEnvContext): void {
     requestName: api, params: { projectID: project(), browseType: 'all', recPerPage: 1000 }, field, value,
   });
 
-  test('manages a private case library and imports cases with steps', async () => {
-    const library = { name: name() + ' library', desc: 'Temporary library', acl: 'private', whitelist: [account()] };
+  test('manages a case library and imports cases with steps', async () => {
+    const version = (await getGlobalOptions().client!.getZentaoConfig()).version;
+    const access = supportsCaselibAcl(version) ? { acl: 'private', whitelist: [account()] } : {};
+    const library = { name: name() + ' library', desc: 'Temporary library', ...access };
     const libID = await createTracked('caselib/create', library, 'caselib/delete');
     contains(await getList('caselib/list'), libID);
     const renamed = library.name + ' updated';
     await call('caselib/update', { id: libID, ...library, name: renamed });
-    expect(await getRecord('caselib/get', libID)).toMatchObject({ name: renamed, acl: 'private', desc: library.desc });
+    const detail = await getRecord('caselib/get', libID);
+    expect(detail).toMatchObject({ name: renamed, desc: library.desc });
+    if (access.acl) expect(detail.acl).toBe(access.acl);
     contains(await getList('caselib/modules', { libID }), 0);
     const cases = [];
     for (const action of ['createCase', 'batchCreateCase', 'import'] as const) {

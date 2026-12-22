@@ -128,7 +128,7 @@ Schema:
     },
     "acl": {
       "type": "string",
-      "description": "访问控制，open 公开，private 私有"
+      "description": "访问控制，open 公开，private 私有。私有库需 23.1、Biz 14.1、Max 9.1 或 IPD 6.1 起。"
     },
     "whitelist": {
       "type": "array",
@@ -175,7 +175,7 @@ const result = await request("caselib/create", {
 ```
 ## 编辑用例库
 
-仅修改部分字段时请启用 autoFill，保留原描述、访问控制和白名单。
+仅修改部分字段时请启用 autoFill，保留原描述、访问控制和白名单。支持私有库的版本需提供 acl 或启用 autoFill。
 
 - SDK 调用：`request("caselib/update", params)`
 - HTTP：`PUT /caselibs/{libID}`
@@ -202,8 +202,7 @@ Schema:
 {
   "type": "object",
   "required": [
-    "name",
-    "acl"
+    "name"
   ],
   "properties": {
     "name": {
@@ -216,7 +215,7 @@ Schema:
     },
     "acl": {
       "type": "string",
-      "description": "访问控制，open 公开，private 私有"
+      "description": "访问控制，open 公开，private 私有。私有库需 23.1、Biz 14.1、Max 9.1 或 IPD 6.1 起。"
     },
     "whitelist": {
       "type": "array",

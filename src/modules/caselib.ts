@@ -1,4 +1,5 @@
 import { ZentaoError } from '../misc/errors.js';
+import { assertSupportedVersion, parseZentaoVersion, supportsZentaoVersion } from '../misc/zentao-version.js';
 import { positiveID } from '../request/write-outcome.js';
 import { getWriteAttempt } from '../client/write-attempt.js';
 import { isRecord } from '../utils/object.js';
@@ -6,6 +7,8 @@ import { sortData } from '../utils/data.js';
 import type { ModuleActionRequest, ModuleActionRequestCallback, ModuleDefinition, SortExpr } from '../types/index.js';
 
 const minVersion = ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'];
+const aclVersions = ['23.1', 'biz14.1', 'max9.1', 'ipd6.1'];
+export const supportsCaselibAcl = (version: string) => supportsZentaoVersion(parseZentaoVersion(version), aclVersions);
 const menu = '/caselibs/ajaxGetDropMenu';
 const menuQuery = { libID: 0, module: 'caselib', method: 'browse' };
 const libID = { name: 'libID', type: 'number', required: true, description: '用例库 ID' } as const;
@@ -18,7 +21,7 @@ const library = {
 const libraryFields = {
   name: { type: 'string', description: '用例库名称' },
   desc: { type: 'string', description: '用例库描述 (HTML)' },
-  acl: { type: 'string', description: '访问控制，open 公开，private 私有' },
+  acl: { type: 'string', description: '访问控制，open 公开，private 私有。私有库需 23.1、Biz 14.1、Max 9.1 或 IPD 6.1 起。' },
   whitelist: { type: 'array', items: { type: 'string' }, description: '私有库白名单账号' },
 };
 const strings = { type: 'array', items: { type: 'string' } };
@@ -48,17 +51,28 @@ function pairs(value: unknown) {
   return Object.entries(value).map(([id, name]) => ({ id: Number(id), name }));
 }
 
-// 部分版本成功创建库时只有 HTTP 200 空响应。仅认领本次请求后新增、名称唯一匹配的库，不重发 POST。
-function createLibrary(requestJSON: ModuleActionRequestCallback): ModuleActionRequestCallback {
+function saveLibrary(requestJSON: ModuleActionRequestCallback): ModuleActionRequestCallback {
   return async info => {
-    const { client, timeout, insecure, actionAssistant, signal, options } = info;
-    const name = String(info.request.data?.name ?? '').trim();
+    const { client, timeout, insecure, actionAssistant, signal, options, version, request } = info;
+    const write = getWriteAttempt(info);
+    if (write) write.phase = 'preparing';
+    const acl = request.data?.acl;
+    if (acl !== undefined && acl !== 'open' && acl !== 'private') {
+      throw new ZentaoError('E_INVALID_PARAM', { param: 'acl', value: String(acl) });
+    }
+    // 旧版会忽略私有设置并公开建库。新版编辑时省略 acl 则会把私有库改为公开。
+    if (acl === 'private') assertSupportedVersion(version ?? null, aclVersions, 'caselib/' + request.action.name + '.acl');
+    if (request.action.type === 'update') {
+      if (acl === undefined && version && supportsCaselibAcl(version)) throw new ZentaoError('E_MISSING_PARAM', { param: 'acl' });
+      return requestJSON(info);
+    }
+
+    // 部分版本成功创建库时只有 HTTP 200 空响应。仅认领本次请求后新增、名称唯一匹配的库，不重发 POST。
+    const name = String(request.data?.name ?? '').trim();
     const lookup = async () => {
       const raw = await client.get(menu, { query: menuQuery, timeout, insecure, actionAssistant, signal });
       return isRecord(raw) && raw.status === 'success' ? pairs(raw.libraries) : undefined;
     };
-    const write = getWriteAttempt(info);
-    if (write) write.phase = 'preparing';
     const before = options.raw ? undefined : await lookup();
     const response = await requestJSON(info);
     if (!isRecord(response) || response.httpStatus !== 200 || response.responseText !== '') return response;
@@ -153,6 +167,7 @@ async function prepareBatch({ action, data, query }: ModuleActionRequest) {
 /** API v2 路由可直接调用的用例库操作，尚未收录在 OpenAPI 中。 */
 export function caselibModule(requestJSON: ModuleActionRequestCallback) {
   const common = { minVersion, request: requestJSON };
+  const save = saveLibrary(requestJSON);
   const inLibrary = {
     ...common, params: [libID],
     beforeRequest: async ({ query }: ModuleActionRequest) => ({ query: { ...query, libID: requiredID('libID', query?.libID) } }),
@@ -174,12 +189,12 @@ export function caselibModule(requestJSON: ModuleActionRequestCallback) {
         name: 'create', minVersion, display: '创建用例库', type: 'create', resultType: 'object', path: '/caselibs',
         description: '服务端返回空响应时，通过创建前后的可见库列表核对新增 ID。若无法确认，请先查询列表再决定是否重试。',
         requestBody: { required: true, schema: { type: 'object', required: ['name'], properties: libraryFields } },
-        request: createLibrary(requestJSON),
+        request: save,
       },
       {
-        ...common, ...library, name: 'update', display: '编辑用例库', type: 'update', resultType: 'text', resultGetter: 'message',
-        description: '仅修改部分字段时请启用 autoFill，保留原描述、访问控制和白名单。',
-        requestBody: { required: true, schema: { type: 'object', required: ['name', 'acl'], properties: libraryFields } },
+        ...library, minVersion, request: save, name: 'update', display: '编辑用例库', type: 'update', resultType: 'text', resultGetter: 'message',
+        description: '仅修改部分字段时请启用 autoFill，保留原描述、访问控制和白名单。支持私有库的版本需提供 acl 或启用 autoFill。',
+        requestBody: { required: true, schema: { type: 'object', required: ['name'], properties: libraryFields } },
       },
       {
         ...common, ...library, name: 'delete', display: '删除用例库', type: 'delete', resultType: 'text', resultGetter: 'message',
