@@ -351,6 +351,7 @@
   "get /projects/{projectID}/builds": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "get /executions/{executionID}/builds": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "post /testtasks": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
+  "get /testtasks/{testtaskID}": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "put /testtasks/{testtaskID}": {"resultObjectType": null,"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "delete /testtasks/{testtaskID}": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "get /products/{productID}/testtasks": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},

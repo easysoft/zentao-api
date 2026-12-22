@@ -1127,6 +1127,7 @@ describe('real ZenTao product API', () => {
       execution: requireExecutionID(), type: ['integrate'], owner: actorAccount, status: 'wait', begin: dateAfter(0), end: dateAfter(7) };
     const testID = await createTracked('testtask/create', testBody, 'testtask/delete');
     await call('testtask/update', { id: testID, ...testBody, name: `${testBody.name} updated`, status: 'doing' });
+    expect((await call('testtask/get', { id: testID })).data).toMatchObject({ name: `${testBody.name} updated` });
     for (const params of [{ productID: requireProductID() }, { projectID: requireProjectID() }, { executionID: requireExecutionID() }]) {
       const tests = await getList('testtask/list', params);
       expect(tests.find(item => recordMatchesID(item, testID))?.name).toBe(`${testBody.name} updated`);

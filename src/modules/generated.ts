@@ -8023,7 +8023,7 @@ export const BUILTIN_MODULES = [
     {
         name: 'testtask',
         display: '测试单',
-        description: '测试单管理，支持获取测试单列表，支持获取产品/项目/执行下的测试单、创建测试单、修改测试单、删除测试单',
+        description: '测试单管理，支持获取测试单列表，支持获取产品/项目/执行下的测试单、创建测试单、获取测试单详情、修改测试单、删除测试单',
         actions: [
             {
                 name: 'list',
@@ -8168,6 +8168,19 @@ export const BUILTIN_MODULES = [
                     },
                 },
             }, {
+                name: 'get',
+                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                display: '获取测试单详情',
+                type: 'get',
+                method: 'get',
+                path: '/testtasks/{testtaskID}',
+                resultType: 'object',
+                resultObjectType: 'testtask',
+                resultGetter: 'testtask',
+                pathParams: {
+                    testtaskID: '测试单ID',
+                },
+            }, {
                 name: 'update',
                 minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
                 display: '修改测试单',
@@ -8225,6 +8238,18 @@ export const BUILTIN_MODULES = [
                             "desc": {
                                 "type": "string",
                                 "description": "描述 (HTML)"
+                            },
+                            "pri": {
+                                "type": "integer",
+                                "description": "优先级",
+                                "format": "int32"
+                            },
+                            "mailto": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "抄送给"
                             }
                         },
                         "required": [
@@ -16873,6 +16898,7 @@ export type BuiltinActionMeta = {
     testtask: {
         list: { resultType: 'list' };
         create: { resultType: 'object' };
+        get: { resultType: 'object' };
         update: { resultType: 'object' };
         delete: { resultType: 'text' };
     };

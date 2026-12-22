@@ -1,6 +1,6 @@
 # 测试单 (testtask)
 
-测试单管理，支持获取测试单列表，支持获取产品/项目/执行下的测试单、创建测试单、修改测试单、删除测试单
+测试单管理，支持获取测试单列表，支持获取产品/项目/执行下的测试单、创建测试单、获取测试单详情、修改测试单、删除测试单
 
 ## 动作概览
 
@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | `list` | 获取测试单列表，支持获取产品/项目/执行下的测试单 | `GET` | `/{scope}/{scopeID}/testtasks` |
 | `create` | 创建测试单 | `POST` | `/testtasks` |
+| `get` | 获取测试单详情 | `GET` | `/testtasks/{testtaskID}` |
 | `update` | 修改测试单 | `PUT` | `/testtasks/{testtaskID}` |
 | `delete` | 删除测试单 | `DELETE` | `/testtasks/{testtaskID}` |
 | `linkCase` | 测试单关联用例 | `POST` | `/testtasks/{testtaskID}/linkCase` |
@@ -187,6 +188,42 @@ const result = await request("testtask/create", {
   "desc": "<string>"
 });
 ```
+## 获取测试单详情
+
+- SDK 调用：`request("testtask/get", params)`
+- HTTP：`GET /testtasks/{testtaskID}`
+- 动作类型：`get`
+- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+
+### 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `testtaskID` | 测试单ID |
+
+### 查询参数
+
+无查询参数。
+
+### 请求体
+
+无请求体。
+
+### 返回值
+
+- 返回形态：`object`
+- 对象类型：`testtask`
+- 结果字段：`testtask`
+
+### SDK 示例
+
+```ts
+import { request } from 'zentao-api';
+
+const result = await request("testtask/get", {
+  "testtaskID": 1
+});
+```
 ## 修改测试单
 
 - SDK 调用：`request("testtask/update", params)`
@@ -254,6 +291,18 @@ Schema:
     "desc": {
       "type": "string",
       "description": "描述 (HTML)"
+    },
+    "pri": {
+      "type": "integer",
+      "description": "优先级",
+      "format": "int32"
+    },
+    "mailto": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "抄送给"
     }
   },
   "required": [
@@ -305,7 +354,11 @@ const result = await request("testtask/update", {
   "status": "<string>",
   "begin": "<string>",
   "end": "<string>",
-  "desc": "<string>"
+  "desc": "<string>",
+  "pri": 1,
+  "mailto": [
+    "<string>"
+  ]
 });
 ```
 ## 删除测试单

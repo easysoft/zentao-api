@@ -160,3 +160,15 @@ test('feedback/update preserves notification and visibility settings without rea
     { ...fields, title: 'Old', public: 1, notify: 0, mailto: [], notifyEmail: '' },
   ]);
 });
+
+test('testtask/update reads the test task before editing on 22.3 and keeps its priority', async () => {
+  const detail = { name: 'Release test', build: 5, begin: '2026-01-01', end: '2026-02-01', pri: 1, owner: 'qa' };
+  const { events, bodies } = setup({ testtask: { ...detail, type: 'unit,system', mailto: 'qa,pm', id: 7 } }, '22.3');
+  await request('testtask/update', { id: 7, name: 'New' });
+  await request('testtask/update', { testtaskID: 7, pri: 4, data: { mailto: [] } });
+  expect(events).toEqual(['GET', 'PUT', 'GET', 'PUT']);
+  expect(bodies).toEqual([
+    { ...detail, name: 'New', type: ['unit', 'system'], mailto: ['qa', 'pm'] },
+    { ...detail, pri: 4, type: ['unit', 'system'], mailto: [] },
+  ]);
+});
