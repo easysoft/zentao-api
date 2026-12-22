@@ -395,6 +395,13 @@ Schema:
       "type": "string",
       "description": "通知邮箱"
     },
+    "reviewer": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "评审人账号列表"
+    },
     "plan": {
       "type": "integer",
       "description": "所属计划",
@@ -449,6 +456,9 @@ const result = await request("story/update", {
   "sourceNote": "<string>",
   "feedbackBy": "<string>",
   "notifyEmail": "<string>",
+  "reviewer": [
+    "<string>"
+  ],
   "plan": 1
 });
 ```

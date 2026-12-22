@@ -453,3 +453,18 @@ test('testcase/update aligns explicit results and types with the original groupe
     expect(keys.map(key => stepType[key])).toEqual(['group', body === bodies[0] ? 'item' : 'step', 'step']);
   }
 });
+
+test('story/update keeps all reviewers when only the title changes', async () => {
+  const { events, bodies } = setup({ story: {
+    title: 'Old', status: 'reviewing', reviewer: ['qa', 'pm'], pendingReviewer: 'pm', notReview: ['pm'], reviewedBy: 'qa',
+  } });
+  await request('story/update', { id: 7, title: 'New' });
+  await request('story/update', { id: 7, reviewer: ['dev'] });
+  await request('story/update', { id: 7, reviewer: ['dev'], data: JSON.stringify({ reviewer: [] }) });
+  expect(events).toEqual(['GET', 'PUT', 'GET', 'PUT', 'GET', 'PUT']);
+  expect(bodies).toEqual([
+    { title: 'New', reviewer: ['qa', 'pm'] },
+    { title: 'Old', reviewer: ['dev'] },
+    { title: 'Old', reviewer: [] },
+  ]);
+});
