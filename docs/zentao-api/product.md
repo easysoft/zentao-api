@@ -595,6 +595,13 @@ Schema:
     "acl": {
       "type": "string",
       "description": "访问控制(open 公开 | private 私有)"
+    },
+    "whitelist": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "白名单"
     }
   },
   "required": [
@@ -645,7 +652,10 @@ const result = await request("product/update", {
   "desc": "<string>",
   "QD": "<string>",
   "RD": "<string>",
-  "acl": "<string>"
+  "acl": "<string>",
+  "whitelist": [
+    "<string>"
+  ]
 });
 ```
 ## 删除产品

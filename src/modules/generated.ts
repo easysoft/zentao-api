@@ -872,6 +872,13 @@ export const BUILTIN_MODULES = [
                             "acl": {
                                 "type": "string",
                                 "description": "访问控制(open 公开 | private 私有)"
+                            },
+                            "whitelist": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "白名单"
                             }
                         },
                         "required": [
@@ -2245,6 +2252,13 @@ export const BUILTIN_MODULES = [
                             "acl": {
                                 "type": "string",
                                 "description": "访问控制(open 公开 | private 私有)"
+                            },
+                            "whitelist": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "白名单"
                             }
                         },
                         "required": [

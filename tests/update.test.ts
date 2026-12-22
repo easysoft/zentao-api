@@ -222,3 +222,12 @@ test('program/update keeps the parent, budget, currency and access list', async 
     { ...detail, parent: 0, whitelist: [], budget: 0 },
   ]);
 });
+
+test.each(['product', 'execution'])('%s/update retains a private access list and honors its explicit removal', async module => {
+  const detail = { name: 'Old', acl: 'private', whitelist: 'dev,qa', begin: '2026-01-01', end: '2026-01-02' };
+  const { bodies } = setup({ [module]: detail });
+  await request(`${module}/update`, { id: 7, name: 'New' });
+  await request(`${module}/update`, { id: 7, data: { whitelist: [] } });
+  expect(bodies[0]).toMatchObject({ acl: 'private', whitelist: ['dev', 'qa'] });
+  expect(bodies[1].whitelist).toEqual([]);
+});
