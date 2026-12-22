@@ -337,6 +337,27 @@ Schema:
       "type": "string",
       "description": "任务描述 (HTML)"
     },
+    "mailto": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "抄送给"
+    },
+    "keywords": {
+      "type": "string",
+      "description": "关键词"
+    },
+    "left": {
+      "type": "number",
+      "description": "预计剩余工时",
+      "format": "float"
+    },
+    "consumed": {
+      "type": "number",
+      "description": "已消耗工时",
+      "format": "float"
+    },
     "execution": {
       "type": "integer",
       "format": "int32",
@@ -389,6 +410,12 @@ const result = await request("task/update", {
   "module": 1,
   "story": 1,
   "desc": "<string>",
+  "mailto": [
+    "<string>"
+  ],
+  "keywords": "<string>",
+  "left": 1,
+  "consumed": 1,
   "execution": 1,
   "parent": 1
 });

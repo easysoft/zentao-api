@@ -4932,6 +4932,27 @@ export const BUILTIN_MODULES = [
                             "desc": {
                                 "type": "string",
                                 "description": "任务描述 (HTML)"
+                            },
+                            "mailto": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "抄送给"
+                            },
+                            "keywords": {
+                                "type": "string",
+                                "description": "关键词"
+                            },
+                            "left": {
+                                "type": "number",
+                                "description": "预计剩余工时",
+                                "format": "float"
+                            },
+                            "consumed": {
+                                "type": "number",
+                                "description": "已消耗工时",
+                                "format": "float"
                             }
                         }
                     },

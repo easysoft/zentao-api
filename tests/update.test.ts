@@ -110,3 +110,16 @@ test.each([['doc', 'doc'], ['weekly', 'report']])('%s/update keeps the original 
     { ...detail, parent: 0, keywords: '', status: 'normal' },
   ]);
 });
+
+test('task/update keeps CC, keywords and effort without moving the task', async () => {
+  const { bodies } = setup({ task: {
+    id: 7, name: 'Old', mailto: 'qa,pm', assignedTo: 'dev', keywords: 'a,b',
+    left: '2.5', consumed: 0, execution: 8, openedBy: 'creator', team: [{ account: 'dev' }],
+  } });
+  await request('task/update', { id: 7, name: 'Renamed', execution: undefined });
+  expect(bodies[0]).toEqual({
+    name: 'Renamed', mailto: ['qa', 'pm'], assignedTo: 'dev', keywords: 'a,b', left: 2.5, consumed: 0,
+  });
+  await request('task/update', { id: 7, mailto: [], data: { left: 0, keywords: '' } });
+  expect(bodies[1]).toMatchObject({ mailto: [], left: 0, keywords: '' });
+});
