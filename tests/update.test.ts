@@ -325,3 +325,14 @@ test('baseline/update keeps the end date and category while accepting an explici
     { title: 'Old', version: 'V1', category: ['1', '2'], end: '2027-01-01' },
   ]);
 });
+
+test('workflow/updateField preserves the stored default, length, rules and value flag', async () => {
+  const detail = { name: 'Old', control: 'input', length: '100', default: '12,34', rules: '1,3', isValue: 1 };
+  const { bodies } = setup({ field: { ...detail, field: 'unchangedCode', role: 'custom', options: [] } });
+  await request('workflow/updateField', { fieldID: 7, name: 'New' });
+  await request('workflow/updateField', { fieldID: 7, rules: '', data: { default: '', isValue: 0 } });
+  expect(bodies).toEqual([
+    { ...detail, name: 'New' },
+    { ...detail, default: '', rules: '', isValue: 0 },
+  ]);
+});

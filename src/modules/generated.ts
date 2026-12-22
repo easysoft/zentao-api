@@ -9627,6 +9627,23 @@ export const BUILTIN_MODULES = [
                             "control": {
                                 "type": "string",
                                 "description": "控件类型。"
+                            },
+                            "length": {
+                                "type": "string",
+                                "description": "字段长度"
+                            },
+                            "default": {
+                                "type": "string",
+                                "description": "默认值"
+                            },
+                            "rules": {
+                                "type": "string",
+                                "description": "校验规则，多个规则以逗号分隔"
+                            },
+                            "isValue": {
+                                "type": "integer",
+                                "description": "是否作为值",
+                                "format": "int32"
                             }
                         },
                         "required": [
