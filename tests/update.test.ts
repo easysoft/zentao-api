@@ -280,3 +280,17 @@ test('meeting/update preserves the calendar date, project and execution when ren
   expect(bodies[1]).toEqual({ ...fields, name: 'Old', project: 0, execution: 0, begin: '2026-12-02 08:00', end: '2026-12-02 09:00' });
   expect(bodies[2]).toEqual(bodies[0]);
 });
+
+test.each(['risk', 'opportunity'])('%s/update preserves dates, resolution and recipients without copying calculated values', async module => {
+  const fields = {
+    name: 'Old', identifiedDate: '2026-01-02', plannedClosedDate: '2026-03-04', actualClosedDate: '2026-03-01',
+    resolution: 'Handled',
+  };
+  const { bodies } = setup({ [module]: { ...fields, mailto: 'qa,pm', ratio: 9, editedBy: 'admin' } });
+  await request(`${module}/update`, { id: 7, name: 'New' });
+  await request(`${module}/update`, { id: 7, actualClosedDate: '', data: { mailto: [] } });
+  expect(bodies).toEqual([
+    { ...fields, name: 'New', mailto: ['qa', 'pm'] },
+    { ...fields, actualClosedDate: '', mailto: [] },
+  ]);
+});

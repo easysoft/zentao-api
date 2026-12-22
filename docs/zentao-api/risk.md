@@ -432,6 +432,17 @@ Schema:
     "resolution": {
       "type": "string",
       "description": "解决措施 (HTML)"
+    },
+    "actualClosedDate": {
+      "type": "string",
+      "description": "实际关闭日期"
+    },
+    "mailto": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "抄送给"
     }
   },
   "required": [
@@ -483,6 +494,10 @@ const result = await request("risk/update", {
   "assignedTo": "<string>",
   "prevention": "<string>",
   "remedy": "<string>",
-  "resolution": "<string>"
+  "resolution": "<string>",
+  "actualClosedDate": "<string>",
+  "mailto": [
+    "<string>"
+  ]
 });
 ```

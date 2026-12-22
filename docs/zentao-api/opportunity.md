@@ -478,6 +478,29 @@ Schema:
     "prevention": {
       "type": "string",
       "description": "应对措施。"
+    },
+    "identifiedDate": {
+      "type": "string",
+      "description": "识别日期"
+    },
+    "plannedClosedDate": {
+      "type": "string",
+      "description": "计划关闭日期"
+    },
+    "actualClosedDate": {
+      "type": "string",
+      "description": "实际关闭日期"
+    },
+    "mailto": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "抄送给"
+    },
+    "resolution": {
+      "type": "string",
+      "description": "解决方案"
     }
   }
 }
@@ -525,7 +548,14 @@ const result = await request("opportunity/update", {
   "pri": 1,
   "assignedTo": "<string>",
   "desc": "<string>",
-  "prevention": "<string>"
+  "prevention": "<string>",
+  "identifiedDate": "<string>",
+  "plannedClosedDate": "<string>",
+  "actualClosedDate": "<string>",
+  "mailto": [
+    "<string>"
+  ],
+  "resolution": "<string>"
 });
 ```
 ## 删除机会

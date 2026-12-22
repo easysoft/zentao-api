@@ -6165,6 +6165,17 @@ export const BUILTIN_MODULES = [
                             "resolution": {
                                 "type": "string",
                                 "description": "解决措施 (HTML)"
+                            },
+                            "actualClosedDate": {
+                                "type": "string",
+                                "description": "实际关闭日期"
+                            },
+                            "mailto": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "抄送给"
                             }
                         },
                         "required": [
@@ -15197,6 +15208,29 @@ export const BUILTIN_MODULES = [
                             "prevention": {
                                 "type": "string",
                                 "description": "应对措施。"
+                            },
+                            "identifiedDate": {
+                                "type": "string",
+                                "description": "识别日期"
+                            },
+                            "plannedClosedDate": {
+                                "type": "string",
+                                "description": "计划关闭日期"
+                            },
+                            "actualClosedDate": {
+                                "type": "string",
+                                "description": "实际关闭日期"
+                            },
+                            "mailto": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "抄送给"
+                            },
+                            "resolution": {
+                                "type": "string",
+                                "description": "解决方案"
                             }
                         }
                     },
