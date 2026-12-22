@@ -711,6 +711,36 @@ Schema:
     "source": {
       "type": "string",
       "description": "来源"
+    },
+    "public": {
+      "type": "integer",
+      "description": "是否公开",
+      "format": "int32"
+    },
+    "notify": {
+      "type": "integer",
+      "description": "是否邮件通知",
+      "format": "int32"
+    },
+    "notifyEmail": {
+      "type": "string",
+      "description": "通知邮箱"
+    },
+    "pri": {
+      "type": "integer",
+      "description": "优先级",
+      "format": "int32"
+    },
+    "mailto": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "抄送给"
+    },
+    "keywords": {
+      "type": "string",
+      "description": "关键词"
     }
   },
   "required": [
@@ -752,7 +782,15 @@ const result = await request("feedback/update", {
   "type": "<string>",
   "desc": "<string>",
   "feedbackBy": "<string>",
-  "source": "<string>"
+  "source": "<string>",
+  "public": 1,
+  "notify": 1,
+  "notifyEmail": "<string>",
+  "pri": 1,
+  "mailto": [
+    "<string>"
+  ],
+  "keywords": "<string>"
 });
 ```
 ## 删除反馈

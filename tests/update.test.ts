@@ -149,3 +149,14 @@ test('ticket/update preserves priority, estimate and CC on older servers', async
   await request('ticket/update', { id: 7, pri: 2, data: { pri: 4, estimate: 0, mailto: [] } });
   expect(bodies[1]).toMatchObject({ pri: 4, estimate: 0, mailto: [] });
 });
+
+test('feedback/update preserves notification and visibility settings without reassigning', async () => {
+  const fields = { product: 3, public: 0, notify: 1, notifyEmail: 'qa@example.test', pri: 1, keywords: 'login' };
+  const { bodies } = setup({ feedback: { ...fields, assignedTo: 'old', mailto: ['qa', 'pm'], title: 'Old' } });
+  await request('feedback/update', { id: 7, title: 'New' });
+  await request('feedback/update', { id: 7, public: 1, notify: 0, mailto: [], notifyEmail: '' });
+  expect(bodies).toEqual([
+    { ...fields, mailto: ['qa', 'pm'], title: 'New' },
+    { ...fields, title: 'Old', public: 1, notify: 0, mailto: [], notifyEmail: '' },
+  ]);
+});
