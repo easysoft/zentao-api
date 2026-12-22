@@ -15812,6 +15812,17 @@ export const BUILTIN_MODULES = [
                             "desc": {
                                 "type": "string",
                                 "description": "变更描述。"
+                            },
+                            "deliverable": {
+                                "type": "array",
+                                "items": {
+                                    "type": "integer"
+                                },
+                                "description": "交付物"
+                            },
+                            "deadline": {
+                                "type": "string",
+                                "description": "评审截止日期"
                             }
                         },
                         "required": [

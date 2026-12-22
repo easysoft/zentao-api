@@ -294,3 +294,14 @@ test.each(['risk', 'opportunity'])('%s/update preserves dates, resolution and re
     { ...fields, actualClosedDate: '', mailto: [] },
   ]);
 });
+
+test('change/update keeps the selected deliverables and review deadline from projectchange', async () => {
+  const original = { name: 'Old', urgency: 'urgent', type: 'dev', owner: 'dev', reason: 'Scope', desc: 'Details' };
+  const { bodies } = setup({ projectchange: { ...original, deliverable: '11,22', deadline: '2026-12-31', reviewID: 9 } });
+  await request('change/update', { id: 7, name: 'New' });
+  await request('change/update', { id: 7, deliverable: [], data: { deadline: '' } });
+  expect(bodies).toEqual([
+    { ...original, name: 'New', deliverable: ['11', '22'], deadline: '2026-12-31' },
+    { ...original, deliverable: [], deadline: '' },
+  ]);
+});

@@ -240,6 +240,17 @@ Schema:
     "desc": {
       "type": "string",
       "description": "变更描述。"
+    },
+    "deliverable": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "description": "交付物"
+    },
+    "deadline": {
+      "type": "string",
+      "description": "评审截止日期"
     }
   },
   "required": [
@@ -283,7 +294,11 @@ const result = await request("change/update", {
   "type": "<string>",
   "owner": "<string>",
   "reason": "<string>",
-  "desc": "<string>"
+  "desc": "<string>",
+  "deliverable": [
+    1
+  ],
+  "deadline": "<string>"
 });
 ```
 ## 删除项目变更
