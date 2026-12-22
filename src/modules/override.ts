@@ -1,5 +1,6 @@
 import { extendModuleAction, defineModules, defineModuleActions } from './define.js';
 import { caselibModule } from './caselib.js';
+import { effortModule } from './effort.js';
 import { extractResult } from './resolve.js';
 import { snapshotToMarkdown } from '../utils/doc-helper/markdown.js';
 import { documentImageUrls } from '../utils/html.js';
@@ -14,13 +15,14 @@ import { parseZentaoVersion, supportsZentaoVersion, VERSION_23_MINIMUMS } from '
 import type { HttpMethod, ModuleActionRequest, ModuleActionRequestCallback } from '../types/index.js';
 
 /** 这些内置接口要求 JSON，不能把 HTTP 200 的 PHP/SQL 错误文本视为成功。 */
-const requestJSON: ModuleActionRequestCallback = async info => {
+const requestJSON = async (info: Parameters<ModuleActionRequestCallback>[0], headers?: HeadersInit): Promise<unknown> => {
   const { request: command, body, bodyType, client, timeout, insecure, actionAssistant } = info;
   const write = getWriteAttempt(info);
   if (write) write.phase = 'dispatching';
   const response = await client.request(command.path, trackWrite({
     method: command.action.method!.toUpperCase() as HttpMethod,
     query: command.query, body, bodyType, timeout, insecure, actionAssistant, responseType: 'response',
+    ...(headers && { headers }),
     ...(info.signal && { signal: info.signal }),
   } as const, write));
   let responseText: string;
@@ -197,7 +199,7 @@ const requestCoderJSON: ModuleActionRequestCallback = async info => {
  * @internal
  */
 export function applyBuiltinOverrides(request: typeof moduleRequest): void {
-  defineModules(caselibModule(requestJSON));
+  defineModules([caselibModule(requestJSON), effortModule(requestJSON)]);
 
   defineModules({
     name: 'setting',

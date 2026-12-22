@@ -74,6 +74,40 @@ export function registerExtendedRealEnvTests(ctx: RealEnvContext): void {
     await deleteTracked('caselib/delete', libID);
   }, 60000);
 
+  test('records, revises and deletes task efforts independently of task transitions', async () => {
+    const taskID = await createTracked('task/create', {
+      executionID: execution(), name: name() + ' efforts', type: 'devel', assignedTo: account(), estimate: 9,
+    }, 'task/delete');
+    expect(await getList('effort/list', { taskID })).toEqual([]);
+    const first = { date: date(0), work: name() + ' first', consumed: 1.25, left: 7.75 };
+    const id = await createTracked('effort/create', { taskID, ...first }, 'effort/delete', {
+      requestName: 'effort/list', params: { taskID }, field: 'work', value: first.work,
+    });
+    const detail = await getRecord('effort/get', id);
+    expect(detail).toMatchObject({ work: first.work, account: account(), date: first.date });
+    expect(Number(detail.objectID)).toBe(taskID);
+    expect(Number(detail.left)).toBe(first.left);
+    expect(Number(detail.consumed)).toBe(first.consumed);
+    const efforts = [
+      { date: date(0), work: name() + ' second', consumed: 0.5, left: 7.25 },
+      { date: date(0), work: name() + ' third', consumed: 1.25, left: 6 },
+    ];
+    await call('effort/batchCreate', { taskID, efforts });
+    const rows = await getList('effort/list', { taskID });
+    const added = rows.filter(row => efforts.some(e => e.work === row.work)).map(row => positiveID(row.id));
+    for (const effortID of added) track('effort/delete', effortID);
+    expect(added).toHaveLength(2);
+    expect(rows.map(row => row.work)).toEqual([efforts[1].work, efforts[0].work, first.work]);
+    const edited = { ...first, work: name() + ' revised', consumed: 1.5, left: 7.5 };
+    await call('effort/update', { id, ...edited });
+    expect((await getRecord('effort/get', id)).work).toBe(edited.work);
+    const task = await getRecord('task/get', taskID);
+    expect(Number(task.consumed)).toBe(3.25);
+    expect(Number(task.left)).toBe(6);
+    for (const effortID of [...added, id]) await deleteTracked('effort/delete', effortID);
+    await deleteTracked('task/delete', taskID);
+  }, 60000);
+
   test('creates and updates a product application', async () => {
     const title = `${name()} extra application`;
     const response = await call('system/create', { productID: product(), name: title, integrated: 0, children: [] });

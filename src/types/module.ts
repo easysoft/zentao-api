@@ -229,6 +229,7 @@ export type ModuleName =
   | 'testcase'
   | 'caselib'
   | 'task'
+  | 'effort'
   | 'feedback'
   | 'ticket'
   | 'system'

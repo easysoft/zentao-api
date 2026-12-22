@@ -171,6 +171,10 @@
         "link": "/zentao-api/caselib"
       },
       {
+        "text": "任务工时 (effort)",
+        "link": "/zentao-api/effort"
+      },
+      {
         "text": "系统设置 (setting)",
         "link": "/zentao-api/setting"
       },

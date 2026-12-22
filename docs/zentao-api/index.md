@@ -45,6 +45,7 @@
 | [知识库](./knowledgelib.md) | `knowledgelib` | 1 | 知识库管理，支持获取 AI 知识库列表 |
 | [知识](./knowledge.md) | `knowledge` | 4 | 知识管理，支持获取 AI 知识库内的知识列表、在多个 AI 知识库内向量搜索、按关键词搜索 AI 知识、获取 AI 知识详情 |
 | [用例库](./caselib.md) | `caselib` | 11 | 管理独立于产品的用例库。库内用例可用 testcase/update 编辑、testcase/delete 删除。 |
+| [任务工时](./effort.md) | `effort` | 6 | 查看和维护任务的工时记录。登记、编辑和删除会由禅道重算任务消耗、剩余工时及状态。 |
 | [系统设置](./setting.md) | `setting` | 1 |  |
 | [代码库空间](./space.md) | `space` | 1 | 需部署代码库 API 2.0 实现，仅返回当前用户可访问的未删除空间。 |
 | [代码库](./repo.md) | `repo` | 2 | 需部署代码库 API 2.0 实现，支持查询空间代码库和创建 GitFox 代码库。 |

@@ -110,6 +110,25 @@ const task = await request('task/create', {
 await request('task/update', { taskID: 42, execution: 34 });
 ```
 
+## 登记和修正任务工时
+
+`effort/list` 根据 `taskID` 返回全部有效工时，默认按记录 ID 降序排列。`effort/get`、`effort/update`、`effort/delete` 使用工时记录 ID。
+
+```ts
+await request('effort/create', {
+  taskID: 42, date: '2026-05-06', work: '联调登录接口', consumed: 1.25, left: 3,
+});
+const logs = await request('effort/list', { taskID: 42 });
+
+// 确认要修正的是工时记录 123，再仅修改工作内容。
+await request('effort/update', { id: 123, work: '联调登录和注销接口' }, { autoFill: true });
+const revised = await request('effort/123');
+```
+
+一次登记多条时，使用 `effort/batchCreate` 并传 `{ taskID, efforts: [{ date, work, consumed, left }, ...] }`。以上操作使用禅道 API v2 的任务工时接口，适用于开源版 22.0、Biz 13.0、Max 8.0、IPD 5.0 及各系列更高版本。
+
+禅道会根据工时记录重新计算任务消耗和状态。对单人任务，最新记录的 `left` 会影响任务当前剩余工时。登记时填写 `0` 可能完成任务，删除最后一条记录可能让任务恢复为未开始。请在调用 `effort/delete` 前核对工时记录 ID。
+
 ## 研发需求评审
 
 将草稿需求提交给评审人。评审人使用自己的账号提交结论。
