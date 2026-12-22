@@ -3457,6 +3457,13 @@ export const BUILTIN_MODULES = [
                             "notifyEmail": {
                                 "type": "string",
                                 "description": "通知邮箱"
+                            },
+                            "reviewer": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "评审人账号列表"
                             }
                         },
                         "required": [

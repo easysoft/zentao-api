@@ -327,6 +327,13 @@ Schema:
     "notifyEmail": {
       "type": "string",
       "description": "通知邮箱"
+    },
+    "reviewer": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "评审人账号列表"
     }
   },
   "required": [
@@ -376,7 +383,10 @@ const result = await request("epic/update", {
   "keywords": "<string>",
   "sourceNote": "<string>",
   "feedbackBy": "<string>",
-  "notifyEmail": "<string>"
+  "notifyEmail": "<string>",
+  "reviewer": [
+    "<string>"
+  ]
 });
 ```
 ## 删除业务需求

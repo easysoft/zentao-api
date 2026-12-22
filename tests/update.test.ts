@@ -454,13 +454,13 @@ test('testcase/update aligns explicit results and types with the original groupe
   }
 });
 
-test('story/update keeps all reviewers when only the title changes', async () => {
-  const { events, bodies } = setup({ story: {
+test.each(['story', 'epic'])('%s/update keeps all reviewers when only the title changes', async module => {
+  const { events, bodies } = setup({ [module]: {
     title: 'Old', status: 'reviewing', reviewer: ['qa', 'pm'], pendingReviewer: 'pm', notReview: ['pm'], reviewedBy: 'qa',
   } });
-  await request('story/update', { id: 7, title: 'New' });
-  await request('story/update', { id: 7, reviewer: ['dev'] });
-  await request('story/update', { id: 7, reviewer: ['dev'], data: JSON.stringify({ reviewer: [] }) });
+  await request(`${module}/update`, { id: 7, title: 'New' });
+  await request(`${module}/update`, { id: 7, reviewer: ['dev'] });
+  await request(`${module}/update`, { id: 7, reviewer: ['dev'], data: JSON.stringify({ reviewer: [] }) });
   expect(events).toEqual(['GET', 'PUT', 'GET', 'PUT', 'GET', 'PUT']);
   expect(bodies).toEqual([
     { title: 'New', reviewer: ['qa', 'pm'] },
