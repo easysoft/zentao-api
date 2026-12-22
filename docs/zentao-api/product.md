@@ -602,6 +602,28 @@ Schema:
         "type": "string"
       },
       "description": "白名单"
+    },
+    "groups": {
+      "type": "array",
+      "items": {
+        "type": "integer"
+      },
+      "description": "权限组"
+    },
+    "PMT": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "规划负责人"
+    },
+    "code": {
+      "type": "string",
+      "description": "产品代号"
+    },
+    "status": {
+      "type": "string",
+      "description": "产品状态"
     }
   },
   "required": [
@@ -655,7 +677,15 @@ const result = await request("product/update", {
   "acl": "<string>",
   "whitelist": [
     "<string>"
-  ]
+  ],
+  "groups": [
+    1
+  ],
+  "PMT": [
+    "<string>"
+  ],
+  "code": "<string>",
+  "status": "<string>"
 });
 ```
 ## 删除产品

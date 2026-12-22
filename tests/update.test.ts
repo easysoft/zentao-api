@@ -410,3 +410,14 @@ test('project/update keeps enabled story types, authorization and task date poli
     { ...fields, storyType: ['story'], auth: [], taskDateLimit: 'auto' },
   ]);
 });
+
+test('product/update keeps permission groups, planning owners, code and status', async () => {
+  const original = { name: 'Old', code: 'APP', status: 'closed', acl: 'custom' };
+  const { bodies } = setup({ product: { ...original, groups: '2,5', PMT: 'pm,dev', createdBy: 'admin' } }, 'ipd6.1');
+  await request('product/update', { id: 7, name: 'New' });
+  await request('product/update', { id: 7, groups: [], PMT: ['pm'], data: { code: '' } });
+  expect(bodies).toEqual([
+    { ...original, name: 'New', groups: ['2', '5'], PMT: ['pm', 'dev'] },
+    { ...original, code: '', groups: [], PMT: ['pm'] },
+  ]);
+});

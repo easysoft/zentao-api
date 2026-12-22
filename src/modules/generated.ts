@@ -879,6 +879,28 @@ export const BUILTIN_MODULES = [
                                     "type": "string"
                                 },
                                 "description": "白名单"
+                            },
+                            "groups": {
+                                "type": "array",
+                                "items": {
+                                    "type": "integer"
+                                },
+                                "description": "权限组"
+                            },
+                            "PMT": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "规划负责人"
+                            },
+                            "code": {
+                                "type": "string",
+                                "description": "产品代号"
+                            },
+                            "status": {
+                                "type": "string",
+                                "description": "产品状态"
                             }
                         },
                         "required": [
