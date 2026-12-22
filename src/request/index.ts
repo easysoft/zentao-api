@@ -103,6 +103,28 @@ function splitRequestName(name: string): { moduleName: string; actionName: strin
   };
 }
 
+// 用例详情按步骤返回对象，编辑表单按相同的键分别接收描述、预期和类型。
+function fillTestcaseSteps(
+  params: Record<string, unknown>, data: Record<string, unknown> | undefined, steps: unknown[],
+): void {
+  const rows = steps.map((step, index) => {
+    const desc = isRecord(step) ? step.desc ?? step.step : undefined;
+    if (!isRecord(step) || typeof desc !== 'string') {
+      throw new ZentaoError('E_API_FAILED', { message: 'Invalid testcase step in testcase/get.' });
+    }
+    return { name: String(step.name ?? index + 1), desc, expect: step.expect ?? '', type: step.type ?? 'step' };
+  });
+  const nested = rows.some(row => row.name.includes('.'));
+  // 数字属性会被 JS 提前排序。加前导零保留顺序，禅道按键中点的数量判断层级。
+  const column = (field: 'desc' | 'expect' | 'type') => nested
+    ? Object.fromEntries(rows.map(row => [`0${row.name}`, row[field]]))
+    : rows.map(row => row[field]);
+  const body: Record<string, unknown> = { ...data, steps: column('desc') };
+  if (!explicitBodyFieldSource(params, data, 'expects')) body.expects = column('expect');
+  if (!explicitBodyFieldSource(params, data, 'stepType')) body.stepType = column('type');
+  params.data = typeof params.data === 'string' ? JSON.stringify(body) : body;
+}
+
 /**
  * 在执行 `update` 动作前，用当前对象的现值填充用户未显式传入的 body 字段。
  *
@@ -137,10 +159,16 @@ async function autoFillUpdateParams(
 
   const data = parseRequestData(params.data);
   const filled: Record<string, unknown> = { ...params };
+  const testcase = module.name === 'testcase' && action.name === 'update';
   for (const key of Object.keys(properties)) {
     // An upload uid identifies this save and must never be copied from a previous edit.
     if (key === 'uid') continue;
+    if (testcase && (key === 'expects' || key === 'stepType') && explicitBodyFieldSource(params, data, 'steps')) continue;
     if (!explicitBodyFieldSource(params, data, key) && Object.hasOwn(current, key)) {
+      if (testcase && key === 'steps' && Array.isArray(current.steps) && current.steps.some(isRecord)) {
+        fillTestcaseSteps(filled, data, current.steps);
+        continue;
+      }
       filled[key] = current[key];
     }
   }

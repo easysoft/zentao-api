@@ -1,0 +1,72 @@
+import { afterEach, expect, test } from 'bun:test';
+import { request, setGlobalOptions, ZentaoClient } from '../src/index';
+
+let server: ReturnType<typeof Bun.serve> | undefined;
+
+function setup(current: Record<string, unknown>, version = '23.1') {
+  const events: string[] = [];
+  const bodies: Record<string, unknown>[] = [];
+  server = Bun.serve({
+    hostname: '127.0.0.1', port: 0,
+    async fetch(req) {
+      events.push(req.method);
+      if (req.method === 'GET') return Response.json({ status: 'success', ...current });
+      bodies.push(await req.json() as Record<string, unknown>);
+      return Response.json({ status: 'success', id: 7 });
+    },
+  });
+  setGlobalOptions({ client: new ZentaoClient(server.url.toString()), version, autoFill: true });
+  return { bodies, events };
+}
+
+afterEach(() => {
+  server?.stop(true);
+  setGlobalOptions({ client: undefined, version: undefined, autoFill: undefined });
+});
+
+test.each(['22.5', '23.1'])('preserves testcase descriptions, results and types on %s', async version => {
+  const { bodies, events } = setup({ testcase: {
+    title: 'old', pri: 1, steps: [
+      { id: 8, name: '1', desc: 'Click', expect: 'Done', type: 'step' },
+      { id: 9, name: '2', step: 'Enter', expect: 'OK', type: 'step' },
+    ],
+  } }, version);
+  await request('testcase/update', { id: 7, title: 'new' });
+  expect(events).toEqual(['GET', 'PUT']);
+  expect(bodies[0]).toEqual({
+    title: 'new', pri: 1, steps: ['Click', 'Enter'], expects: ['Done', 'OK'], stepType: ['step', 'step'],
+  });
+});
+
+test('keeps child steps between their group and the next top-level step', async () => {
+  const { bodies } = setup({ testcase: { title: 'old', steps: [
+    { name: '1', desc: 'Group', type: 'group', expect: '' },
+    { name: '1.1', desc: 'Child', type: 'item', expect: 'A' },
+    { name: '2', desc: 'Last', type: 'step', expect: 'B' },
+  ] } });
+  await request('testcase/update', { id: 7, title: 'new' });
+  const { steps, expects, stepType } = bodies[0] as Record<string, Record<string, string>>;
+  expect(Object.keys(steps).map(key => key.split('.').length)).toEqual([1, 2, 1]);
+  expect(Object.keys(steps).map(key => [steps[key], expects[key], stepType[key]])).toEqual([
+    ['Group', '', 'group'], ['Child', 'A', 'item'], ['Last', 'B', 'step'],
+  ]);
+});
+
+test('does not mix saved steps with an explicit replacement or clear', async () => {
+  const { bodies } = setup({ testcase: {
+    title: 'old', steps: [{ desc: 'Old', expect: 'Old result', type: 'step' }], stepType: ['step'],
+  } });
+  await request('testcase/update', { id: 7, steps: ['new'], expects: ['yes'] });
+  await request('testcase/update', { id: 7, data: JSON.stringify({ steps: [] }) });
+  expect(bodies).toEqual([{ title: 'old', steps: ['new'], expects: ['yes'] }, { title: 'old', steps: [] }]);
+});
+
+test('respects explicit step results and stops on malformed testcase steps', async () => {
+  const testcase = { title: 'old', steps: [{ desc: 'One', expect: 'A', type: 'step' }] as unknown[] };
+  const { bodies, events } = setup({ testcase });
+  await request('testcase/update', { id: 7, data: JSON.stringify({ expects: ['B'] }) });
+  expect(bodies[0]).toEqual({ title: 'old', steps: ['One'], expects: ['B'], stepType: ['step'] });
+  testcase.steps.push({ id: 8 });
+  await expect(request('testcase/update', { id: 7, title: 'new' })).rejects.toMatchObject({ code: 'E_API_FAILED' });
+  expect(events).toEqual(['GET', 'PUT', 'GET']);
+});
