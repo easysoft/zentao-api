@@ -211,3 +211,14 @@ test('project/update keeps project settings without inventing product associatio
     { ...original, name: 'Old', parent: 0, products: [8], whitelist: [], budget: 0 },
   ]);
 });
+
+test('program/update keeps the parent, budget, currency and access list', async () => {
+  const detail = { name: 'P', parent: 8, budget: 125.25, budgetUnit: 'USD', acl: 'private', begin: '2026-01-01', end: '2026-12-31' };
+  const { bodies } = setup({ program: { ...detail, whitelist: 'dev,qa', openedBy: 'admin' } });
+  await request('program/update', { id: 7, name: 'New' });
+  await request('program/update', { id: 7, parent: 0, whitelist: [], budget: 0 });
+  expect(bodies).toEqual([
+    { ...detail, name: 'New', whitelist: ['dev', 'qa'] },
+    { ...detail, parent: 0, whitelist: [], budget: 0 },
+  ]);
+});

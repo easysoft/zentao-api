@@ -225,6 +225,31 @@ Schema:
     "desc": {
       "type": "string",
       "description": "项目集描述 (HTML)"
+    },
+    "parent": {
+      "type": "integer",
+      "description": "上级项目集ID",
+      "format": "int32"
+    },
+    "budget": {
+      "type": "number",
+      "description": "预算",
+      "format": "float"
+    },
+    "budgetUnit": {
+      "type": "string",
+      "description": "预算单位"
+    },
+    "acl": {
+      "type": "string",
+      "description": "访问控制"
+    },
+    "whitelist": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "白名单"
     }
   },
   "required": [
@@ -263,7 +288,14 @@ const result = await request("program/update", {
   "begin": "<string>",
   "end": "<string>",
   "PM": "<string>",
-  "desc": "<string>"
+  "desc": "<string>",
+  "parent": 1,
+  "budget": 1,
+  "budgetUnit": "<string>",
+  "acl": "<string>",
+  "whitelist": [
+    "<string>"
+  ]
 });
 ```
 ## 删除项目集

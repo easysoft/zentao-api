@@ -408,6 +408,31 @@ export const BUILTIN_MODULES = [
                             "desc": {
                                 "type": "string",
                                 "description": "项目集描述 (HTML)"
+                            },
+                            "parent": {
+                                "type": "integer",
+                                "description": "上级项目集ID",
+                                "format": "int32"
+                            },
+                            "budget": {
+                                "type": "number",
+                                "description": "预算",
+                                "format": "float"
+                            },
+                            "budgetUnit": {
+                                "type": "string",
+                                "description": "预算单位"
+                            },
+                            "acl": {
+                                "type": "string",
+                                "description": "访问控制"
+                            },
+                            "whitelist": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "白名单"
                             }
                         },
                         "required": [
