@@ -214,6 +214,11 @@ async function autoFillUpdateParams(
         continue;
       }
       const value = current[key];
+      // 待办详情返回 YYYYMMDD，编辑接口要求 YYYY-MM-DD。
+      if (module.name === 'todo' && action.name === 'update' && key === 'date' && typeof value === 'string') {
+        filled[key] = value.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');
+        continue;
+      }
       // 会议详情把日期和时分秒分开返回，编辑时服务端从 begin 重新计算会议日期。
       if (module.name === 'meeting' && action.name === 'update' && (key === 'begin' || key === 'end')
         && current.date && typeof value === 'string' && /^\d{1,2}:\d{2}(:\d{2})?$/.test(value)) {

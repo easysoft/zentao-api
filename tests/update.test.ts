@@ -286,14 +286,27 @@ test('testcase/update retains stages, linked cases and the original classificati
   ]);
 });
 
-test.each(['22.5', '22.6', '23.1'])('todo/update retains priority, status and the private flag on %s', async version => {
+test.each(['22.5', '22.6', '23.1', 'ipd6.1'])('todo/update formats the date and retains priority, status and the private flag on %s', async version => {
   const detail = { name: 'Old', date: '20261210', type: 'custom', pri: 1, private: 1, status: 'doing' };
   const { bodies } = setup({ todo: { ...detail, id: 7, account: 'dev' } }, version);
   await request('todo/update', { id: 7, name: 'New' });
   await request('todo/update', { id: 7, pri: 3, data: { private: 0, status: 'wait' } });
   expect(bodies).toEqual([
-    { ...detail, name: 'New' },
-    { ...detail, pri: 3, private: 0, status: 'wait' },
+    { ...detail, date: '2026-12-10', name: 'New' },
+    { ...detail, date: '2026-12-10', pri: 3, private: 0, status: 'wait' },
+  ]);
+});
+
+test('todo/update only reformats compact dates from the detail response', async () => {
+  const todo = { name: 'Old', date: '2026-12-10', type: 'custom' };
+  const { bodies } = setup({ todo });
+  await request('todo/update', { id: 7, name: 'New' });
+  await request('todo/update', { id: 7, date: '2026-12-11' });
+  await request('todo/update', { id: 7, data: { date: '20261212' } });
+  expect(bodies).toEqual([
+    { ...todo, name: 'New' },
+    { ...todo, date: '2026-12-11' },
+    { ...todo, date: '20261212' },
   ]);
 });
 
