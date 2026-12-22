@@ -85,3 +85,17 @@ test('respects explicit step results and stops on malformed testcase steps', asy
   await expect(request('testcase/update', { id: 7, title: 'new' })).rejects.toMatchObject({ code: 'E_API_FAILED' });
   expect(events).toEqual(['GET', 'PUT', 'GET']);
 });
+
+test('does not write the Markdown preview over a collaborative document snapshot', async () => {
+  const content = JSON.stringify([
+    { flavour: 'affine:paragraph', props: { text: 'Introduction' } },
+    { flavour: 'custom:chart', props: { values: [1, 2] } },
+  ]);
+  const { events, bodies } = setup({ doc: { title: 'Draft', content, contentType: 'doc' } });
+  await expect(request('doc/update', { id: 7, title: 'Renamed' })).rejects.toMatchObject({
+    code: 'E_MISSING_PARAM', params: { param: 'content' }, writeOutcome: 'not-sent',
+  });
+  expect(events).toEqual(['GET']);
+  await request('doc/update', { id: 7, data: JSON.stringify({ content: '# New body' }) });
+  expect(bodies).toEqual([{ title: 'Draft', content: '# New body', contentType: 'doc' }]);
+});

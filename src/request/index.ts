@@ -165,6 +165,9 @@ async function autoFillUpdateParams(
     if (key === 'uid') continue;
     if (testcase && (key === 'expects' || key === 'stepType') && explicitBodyFieldSource(params, data, 'steps')) continue;
     if (!explicitBodyFieldSource(params, data, key) && Object.hasOwn(current, key)) {
+      // doc/get 的 Markdown 预览不能还原协同快照。保留 content 必填校验，避免覆盖原文。
+      if (module.name === 'doc' && action.name === 'update' && key === 'content'
+        && current.contentType === 'doc' && current.rawContent !== current.content) continue;
       if (testcase && key === 'steps' && Array.isArray(current.steps) && current.steps.some(isRecord)) {
         fillTestcaseSteps(filled, data, current.steps);
         continue;

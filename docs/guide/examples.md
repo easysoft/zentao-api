@@ -376,6 +376,8 @@ SDK 只将本次 POST / PUT 显式提交的顶层富文本字段传给回调，�
 
 协同文档的 `content` 默认按 Markdown 提交，包括正文里的图片示例。要把它渲染为 HTML，在创建或更新文档时显式传入 `contentType: 'html'`。应用也可以用 `setGlobalOptions({ renderMarkdown })` 配置默认回调，单次传 `renderMarkdown: false` 可关闭。
 
+如果 `doc/get` 从协同编辑器快照生成了 Markdown 预览，预览可能缺少原文中的块或格式。`doc/update` 的 `autoFill` 会跳过这类预览。此时省略 `content` 会在发送 PUT 前抛出 `E_MISSING_PARAM`。需要保留快照并只改标题时，请使用禅道文档编辑器。显式提交 `content` 会替换正文。
+
 <a id="html-富文本文件"></a>
 
 ## HTML 富文本图片
