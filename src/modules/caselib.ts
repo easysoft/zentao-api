@@ -45,6 +45,7 @@ const caseFields = {
 const stepFields = {
   steps: { ...strings, description: '步骤描述数组' },
   expects: { ...strings, description: '与步骤一一对应的预期结果数组' },
+  stepType: { ...strings, description: '步骤类型数组，默认均为 step。group 表示分组，紧随其后的 item 为子步骤，分组的预期结果请填空字符串。' },
 };
 const required = ['title', 'type'];
 
@@ -59,15 +60,40 @@ function pairs(value: unknown) {
   return Object.entries(value).map(([id, name]) => ({ id: Number(id), name }));
 }
 
-function caseBody(lib: number, fields: Record<string, unknown>) {
-  if (fields.steps === undefined) return { ...fields, lib };
-  const steps = stringList(fields.steps, 'steps');
-  // 22.2 保存每一步时直接读取同下标的类型。缺失时可能只写入第一步，随后返回空响应。
-  const types = fields.stepType === undefined ? steps.map(() => 'step') : fields.stepType;
-  if (!Array.isArray(types) || types.length !== steps.length || !types.every(type => ['step', 'group', 'item'].includes(type))) {
-    throw new ZentaoError('E_INVALID_PARAM', { param: 'stepType', value: 'expected one step, group or item per step' });
+function caseSteps(fields: Record<string, unknown>, prefix = '') {
+  const steps = stringList(fields.steps, prefix + 'steps');
+  const expects = stringList(fields.expects, prefix + 'expects');
+  if (fields.expects !== undefined && expects.length !== steps.length) {
+    throw new ZentaoError('E_INVALID_PARAM', { param: prefix + 'expects', value: 'expected one result per step' });
   }
-  return { ...fields, lib, stepType: types };
+  // 22.2 保存每一步时直接读取同下标的类型。缺失时可能只写入第一步，随后返回空响应。
+  const stepType = fields.stepType === undefined ? steps.map(() => 'step') : stringList(fields.stepType, prefix + 'stepType');
+  if (stepType.length !== steps.length || !stepType.every(type => ['step', 'group', 'item'].includes(type))) {
+    throw new ZentaoError('E_INVALID_PARAM', { param: prefix + 'stepType', value: 'expected one step, group or item per step' });
+  }
+  let root = 0;
+  let child = 0;
+  const numbers = stepType.map((type, i) => {
+    if (type === 'item') {
+      if (!i || stepType[i - 1] === 'step') throw new ZentaoError('E_INVALID_PARAM', { param: prefix + 'stepType', value: 'item requires a group' });
+      return root + '.' + ++child;
+    }
+    if (type === 'group' && (stepType[i + 1] !== 'item' || expects[i])) {
+      throw new ZentaoError('E_INVALID_PARAM', { param: prefix + 'stepType', value: 'group requires items and an empty result' });
+    }
+    child = 0;
+    return String(++root);
+  });
+  return { steps, expects, stepType, numbers };
+}
+
+function caseBody(lib: number, fields: Record<string, unknown>, values = caseSteps(fields)) {
+  const { steps, expects, stepType, numbers } = values;
+  if (!steps.length) return { ...fields, lib };
+  if (!stepType.includes('group')) return { ...fields, lib, steps, expects, stepType };
+  // 服务端按键里的点号确定层级。前导零防止 JS 把顶层数字键提前排序。
+  const column = (items: string[]) => Object.fromEntries(numbers.map((key, i) => ['0' + key, items[i] ?? '']));
+  return { ...fields, lib, steps: column(steps), expects: column(expects), stepType: column(stepType) };
 }
 
 type RequestInfo = Parameters<ModuleActionRequestCallback>[0];
@@ -147,7 +173,7 @@ function batchBody(importing: boolean) {
         cases: {
           type: 'array', minItems: 1, items: { type: 'object', required, properties },
           description: importing
-            ? '用例对象数组。每项必填 title、type，可选 module、pri、precondition、keywords、stage、steps、expects。步骤和预期分别传字符串数组。'
+            ? '用例对象数组。每项必填 title、type，可选 module、pri、precondition、keywords、stage、steps、expects、stepType。步骤和预期分别传字符串数组。'
             : '用例对象数组。每项必填 title、type，可选 module、pri、precondition、keywords、stage。带步骤请使用 import。',
         },
       },
@@ -173,18 +199,13 @@ function batchRows({ action, data }: ModuleActionRequest) {
     if (!isRecord(row) || required.some(field => typeof row[field] !== 'string' || !row[field].trim())) {
       throw new ZentaoError('E_INVALID_PARAM', { param, value: 'expected title and type' });
     }
-    if (!importing && (row.steps !== undefined || row.expects !== undefined)) {
+    if (!importing && (row.steps !== undefined || row.expects !== undefined || row.stepType !== undefined)) {
       throw new ZentaoError('E_INVALID_PARAM', { param, value: 'use caselib/import for steps' });
-    }
-    const steps = stringList(row.steps, param + '.steps');
-    const expects = stringList(row.expects, param + '.expects');
-    if (row.expects !== undefined && expects.length !== steps.length) {
-      throw new ZentaoError('E_INVALID_PARAM', { param: param + '.expects', value: 'expected one result per step' });
     }
     return {
       title: row.title, type: row.type, module: row.module ?? 0, pri: row.pri ?? 3,
       precondition: row.precondition ?? '', keywords: row.keywords ?? '',
-      stage: stringList(row.stage, param + '.stage'), steps, expects,
+      stage: stringList(row.stage, param + '.stage'), stepData: caseSteps(row, param + '.'),
     };
   });
 }
@@ -206,10 +227,11 @@ function importCases(requestJSON: ModuleActionRequestCallback): ModuleActionRequ
     const rows = batchRows(info.request);
     await checkLibrary(info);
     if (info.version && parseZentaoVersion(info.version).edition) {
-      const lines = (values: string[]) => values.map((line, index) => (index + 1) + '. ' + line).join('\n');
+      const lines = (field: 'steps' | 'expects') => rows.map(({ stepData }) =>
+        stepData[field].map((line, index) => stepData.numbers[index] + '. ' + line).join('\n'));
       const body = {
         ...batchColumns(rows), lib: rows.map(() => id), insert: 1, isEndPage: 1,
-        steps: rows.map(row => lines(row.steps)), expects: rows.map(row => lines(row.expects)),
+        steps: lines('steps'), expects: lines('expects'),
       };
       return requestJSON(trackWrite({ ...info, body }, write));
     }
@@ -217,9 +239,9 @@ function importCases(requestJSON: ModuleActionRequestCallback): ModuleActionRequ
     // 开源版 showImport 依赖网页上传会话。逐条创建能保留步骤，失败时停止，绝不重发。
     const request = { ...info.request, path: '/caselibs/createCase' };
     let receipt: unknown;
-    for (const [index, row] of rows.entries()) {
+    for (const [index, { stepData, ...row }] of rows.entries()) {
       try {
-        receipt = await requestJSON(trackWrite({ ...info, request, body: caseBody(id, row) }, write));
+        receipt = await requestJSON(trackWrite({ ...info, request, body: caseBody(id, row, stepData) }, write));
       } catch (error) {
         if (!index) throw error;
         if (write) write.outcome = 'unknown';
@@ -328,7 +350,6 @@ export function caselibModule(requestJSON: ModuleActionRequestCallback) {
             type: 'object', required,
             properties: {
               ...caseFields, ...stepFields,
-              stepType: { ...strings, description: '步骤类型数组，每步对应一个 step、group 或 item，省略时均为 step' },
               reviewer: { type: 'string', description: '评审人账号' },
             },
           },

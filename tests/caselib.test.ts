@@ -170,12 +170,39 @@ describe('caselib API v2', () => {
     const fields = { libID: 12, title: 'Save', type: 'feature', steps: ['Open', 'Save'], expects: ['Ready', 'Done'] };
     await request('caselib/createCase', fields);
     expect(calls[1].body).toMatchObject({ steps: fields.steps, expects: fields.expects, stepType: ['step', 'step'] });
-    await request('caselib/createCase', { ...fields, stepType: ['group', 'item'] });
-    expect(calls[3].body).toMatchObject({ stepType: ['group', 'item'] });
-    for (const stepType of [[], ['step'], ['step', 'invalid']]) {
+    await request('caselib/createCase', {
+      ...fields, steps: ['Group', 'Open', 'Save', 'Close'], expects: ['', 'Ready', 'Done', 'Closed'],
+      stepType: ['group', 'item', 'item', 'step'],
+    });
+    expect(calls[3].body).toMatchObject({
+      steps: { '01': 'Group', '01.1': 'Open', '01.2': 'Save', '02': 'Close' },
+      expects: { '01': '', '01.1': 'Ready', '01.2': 'Done', '02': 'Closed' },
+      stepType: { '01': 'group', '01.1': 'item', '01.2': 'item', '02': 'step' },
+    });
+    expect(Object.keys((calls[3].body as { steps: object }).steps)).toEqual(['01', '01.1', '01.2', '02']);
+    for (const stepType of [[], ['step'], ['step', 'invalid'], ['step', 'item'], ['item', 'step'], ['step', 'group'], ['group', 'item']]) {
       await expect(request('caselib/createCase', { ...fields, stepType })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
     }
     expect(calls).toHaveLength(4);
+  });
+
+  test('keeps grouped imports in the same order on both import routes', async () => {
+    const calls = mockApi(menu, undefined, menu);
+    const cases = [{
+      title: 'Group', type: 'feature', steps: ['Sign in', 'Verify', 'Close'], expects: ['', 'OK', 'Closed'],
+      stepType: ['group', 'item', 'step'],
+    }];
+    await request('caselib/import', { libID: 12, cases });
+    expect(calls[1].body).toMatchObject({
+      steps: { '01': 'Sign in', '01.1': 'Verify', '02': 'Close' },
+      expects: { '01': '', '01.1': 'OK', '02': 'Closed' },
+      stepType: { '01': 'group', '01.1': 'item', '02': 'step' },
+    });
+    setGlobalOptions({ version: 'ipd6.1' });
+    await request('caselib/import', { libID: 12, cases });
+    expect(calls[3].body).toMatchObject({
+      steps: ['1. Sign in\n1.1. Verify\n2. Close'], expects: ['1. \n1.1. OK\n2. Closed'],
+    });
   });
 
   test('maps structured imports to aligned columns, never overwrites old cases and keeps batch mode separate', async () => {
@@ -216,7 +243,7 @@ describe('caselib API v2', () => {
     expect(calls).toEqual([
       menuCall,
       { route, query, body: { ...fields, ...first, stage: [], stepType: ['step', 'step'] } },
-      { route, query, body: { ...fields, ...second, steps: [], expects: [], stepType: [] } },
+      { route, query, body: { ...fields, ...second } },
     ]);
   });
 

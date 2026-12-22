@@ -504,7 +504,7 @@ Schema:
       "items": {
         "type": "string"
       },
-      "description": "步骤类型数组，每步对应一个 step、group 或 item，省略时均为 step"
+      "description": "步骤类型数组，默认均为 step。group 表示分组，紧随其后的 item 为子步骤，分组的预期结果请填空字符串。"
     },
     "reviewer": {
       "type": "string",
@@ -787,10 +787,17 @@ Schema:
               "type": "string"
             },
             "description": "与步骤一一对应的预期结果数组"
+          },
+          "stepType": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "步骤类型数组，默认均为 step。group 表示分组，紧随其后的 item 为子步骤，分组的预期结果请填空字符串。"
           }
         }
       },
-      "description": "用例对象数组。每项必填 title、type，可选 module、pri、precondition、keywords、stage、steps、expects。步骤和预期分别传字符串数组。"
+      "description": "用例对象数组。每项必填 title、type，可选 module、pri、precondition、keywords、stage、steps、expects、stepType。步骤和预期分别传字符串数组。"
     }
   }
 }
@@ -815,6 +822,9 @@ Schema:
         "<string>"
       ],
       "expects": [
+        "<string>"
+      ],
+      "stepType": [
         "<string>"
       ]
     }
@@ -850,6 +860,9 @@ const result = await request("caselib/import", {
         "<string>"
       ],
       "expects": [
+        "<string>"
+      ],
+      "stepType": [
         "<string>"
       ]
     }

@@ -59,7 +59,8 @@ export function registerExtendedRealEnvTests(ctx: RealEnvContext): void {
     for (const action of ['createCase', 'batchCreateCase', 'import'] as const) {
       const title = name() + ' ' + action;
       const row = { title, type: 'feature', pri: 2, ...(action === 'batchCreateCase' ? {} : {
-        steps: ['Open', 'Save'], expects: ['Ready', 'Done'],
+        steps: ['Form', 'Open', 'Save', 'Close'], expects: ['', 'Ready', 'Done', 'Closed'],
+        stepType: ['group', 'item', 'item', 'step'],
       }) };
       const id = await createTracked(`caselib/${action}`, { libID, ...(action === 'createCase' ? row : { cases: [row] }) },
         'testcase/delete', { requestName: 'caselib/browse', params: { libID }, field: 'title', value: title });
@@ -68,7 +69,10 @@ export function registerExtendedRealEnvTests(ctx: RealEnvContext): void {
       expect(detail.title).toBe(title);
       expect(Number(detail.lib)).toBe(libID);
       if (action !== 'batchCreateCase') {
-        expect(detail.steps).toMatchObject([{ desc: 'Open', expect: 'Ready' }, { desc: 'Save', expect: 'Done' }]);
+        expect(detail.steps).toMatchObject([
+          { name: '1', type: 'group', desc: 'Form' }, { name: '1.1', type: 'item', desc: 'Open', expect: 'Ready' },
+          { name: '1.2', type: 'item', desc: 'Save', expect: 'Done' }, { name: '2', type: 'step', desc: 'Close', expect: 'Closed' },
+        ]);
       }
     }
     const rows = await getList('caselib/browse', { libID });
