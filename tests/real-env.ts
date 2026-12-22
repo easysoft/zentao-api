@@ -1119,6 +1119,7 @@ describe('real ZenTao product API', () => {
       requestName: 'build/list', params: { ...listParams, executionID: requireExecutionID() }, field: 'name', value: buildBody.name,
     });
     await call('build/update', { id: buildID, ...buildBody, execution: requireExecutionID(), name: `${buildBody.name} updated` });
+    expect((await call('build/get', { id: buildID })).data).toMatchObject({ name: `${buildBody.name} updated` });
     for (const params of [{ projectID: requireProjectID() }, { executionID: requireExecutionID() }]) {
       const builds = await getList('build/list', params);
       expect(builds.find(item => recordMatchesID(item, buildID))?.name).toBe(`${buildBody.name} updated`);

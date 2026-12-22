@@ -7773,7 +7773,7 @@ export const BUILTIN_MODULES = [
     {
         name: 'build',
         display: '版本',
-        description: '版本管理，支持获取版本列表，支持获取项目/执行下的版本、创建版本/构建、修改版本、删除版本',
+        description: '版本管理，支持获取版本列表，支持获取项目/执行下的版本、创建版本/构建、获取版本详情、修改版本、删除版本',
         actions: [
             {
                 name: 'list',
@@ -7925,6 +7925,19 @@ export const BUILTIN_MODULES = [
                     },
                 },
             }, {
+                name: 'get',
+                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                display: '获取版本详情',
+                type: 'get',
+                method: 'get',
+                path: '/builds/{buildID}',
+                resultType: 'object',
+                resultObjectType: 'build',
+                resultGetter: 'build',
+                pathParams: {
+                    buildID: '版本ID',
+                },
+            }, {
                 name: 'update',
                 minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
                 display: '修改版本',
@@ -7980,6 +7993,20 @@ export const BUILTIN_MODULES = [
                             "desc": {
                                 "type": "string",
                                 "description": "描述 (HTML)"
+                            },
+                            "branch": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "所属分支ID"
+                            },
+                            "builds": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "包含的子版本ID"
                             }
                         },
                         "required": [
@@ -16928,6 +16955,7 @@ export type BuiltinActionMeta = {
     build: {
         list: { resultType: 'list' };
         create: { resultType: 'object' };
+        get: { resultType: 'object' };
         update: { resultType: 'object' };
         delete: { resultType: 'text' };
     };

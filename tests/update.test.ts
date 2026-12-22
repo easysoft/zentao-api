@@ -184,3 +184,15 @@ test('release/update reads a release and preserves CC, builds and publication de
     { ...detail, marker: 0, build: [9], mailto: [] },
   ]);
 });
+
+test('build/update preserves branch and child build IDs from the matching detail', async () => {
+  const fields = { execution: 2, product: 3, system: 5, builder: 'dev', date: '2026-10-01', desc: 'Description' };
+  const { events, bodies } = setup({ build: { ...fields, name: 'B1', branch: '0,3', builds: '5,6', allBugs: '8,9' } });
+  await request('build/update', { id: 7, name: 'B2' });
+  await request('build/update', { id: 7, data: { builds: [] }, branch: [0] });
+  expect(events).toEqual(['GET', 'PUT', 'GET', 'PUT']);
+  expect(bodies).toEqual([
+    { ...fields, name: 'B2', branch: ['0', '3'], builds: ['5', '6'] },
+    { ...fields, name: 'B1', branch: [0], builds: [] },
+  ]);
+});

@@ -1,6 +1,6 @@
 # 版本 (build)
 
-版本管理，支持获取版本列表，支持获取项目/执行下的版本、创建版本/构建、修改版本、删除版本
+版本管理，支持获取版本列表，支持获取项目/执行下的版本、创建版本/构建、获取版本详情、修改版本、删除版本
 
 ## 动作概览
 
@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | `list` | 获取版本列表，支持获取项目/执行下的版本 | `GET` | `/{scope}/{scopeID}/builds` |
 | `create` | 创建版本/构建 | `POST` | `/builds` |
+| `get` | 获取版本详情 | `GET` | `/builds/{buildID}` |
 | `update` | 修改版本 | `PUT` | `/builds/{buildID}` |
 | `delete` | 删除版本 | `DELETE` | `/builds/{buildID}` |
 
@@ -177,6 +178,42 @@ const result = await request("build/create", {
   "desc": "<string>"
 });
 ```
+## 获取版本详情
+
+- SDK 调用：`request("build/get", params)`
+- HTTP：`GET /builds/{buildID}`
+- 动作类型：`get`
+- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+
+### 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `buildID` | 版本ID |
+
+### 查询参数
+
+无查询参数。
+
+### 请求体
+
+无请求体。
+
+### 返回值
+
+- 返回形态：`object`
+- 对象类型：`build`
+- 结果字段：`build`
+
+### SDK 示例
+
+```ts
+import { request } from 'zentao-api';
+
+const result = await request("build/get", {
+  "buildID": 1
+});
+```
 ## 修改版本
 
 - SDK 调用：`request("build/update", params)`
@@ -242,6 +279,20 @@ Schema:
     "desc": {
       "type": "string",
       "description": "描述 (HTML)"
+    },
+    "branch": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "所属分支ID"
+    },
+    "builds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "包含的子版本ID"
     }
   },
   "required": [
@@ -291,7 +342,13 @@ const result = await request("build/update", {
   "date": "<string>",
   "scmPath": "<string>",
   "filePath": "<string>",
-  "desc": "<string>"
+  "desc": "<string>",
+  "branch": [
+    "<string>"
+  ],
+  "builds": [
+    "<string>"
+  ]
 });
 ```
 ## 删除版本

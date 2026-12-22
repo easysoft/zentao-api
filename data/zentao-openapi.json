@@ -30219,6 +30219,51 @@
             }
         },
         "\/builds\/{buildID}": {
+            "get": {
+                "tags": [
+                    "Build"
+                ],
+                "summary": "获取版本详情",
+                "description": "获取版本详情",
+                "responses": {
+                    "200": {
+                        "description": "Success response",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "description": "状态(success 成功 | fail 失败)"
+                                        },
+                                        "build": {
+                                            "type": "object",
+                                            "description": "版本详情"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "TokenAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "buildID",
+                        "in": "path",
+                        "description": "版本ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ]
+            },
             "put": {
                 "tags": [
                     "Build"
@@ -30310,6 +30355,20 @@
                                     "desc": {
                                         "type": "string",
                                         "description": "描述"
+                                    },
+                                    "branch": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "description": "所属分支ID"
+                                    },
+                                    "builds": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "description": "包含的子版本ID"
                                     }
                                 },
                                 "required": [

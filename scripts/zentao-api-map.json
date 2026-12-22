@@ -346,6 +346,7 @@
   "post /systems": {"resultObjectType": null,"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "put /systems/{systemID}": {"resultObjectType": null,"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "post /builds": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
+  "get /builds/{buildID}": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "put /builds/{buildID}": {"resultObjectType": null,"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "delete /builds/{buildID}": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
   "get /projects/{projectID}/builds": {"minVersion": ["22.0","biz13.0","max8.0","ipd5.0"]},
