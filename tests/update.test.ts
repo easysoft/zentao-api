@@ -315,3 +315,13 @@ test('nc/update preserves an existing deliverable and accepts a replacement', as
     { title: 'Old', severity: 2, deliverable: 16 },
   ]);
 });
+
+test('baseline/update keeps the end date and category while accepting an explicit date change', async () => {
+  const { bodies } = setup({ baseline: { title: 'Old', version: 'V1', category: '1,2', end: '2026-12-31', reviewID: 9 } });
+  await request('baseline/update', { id: 7, title: 'New' });
+  await request('baseline/update', { id: 7, end: '2027-01-01' });
+  expect(bodies).toEqual([
+    { title: 'New', version: 'V1', category: ['1', '2'], end: '2026-12-31' },
+    { title: 'Old', version: 'V1', category: ['1', '2'], end: '2027-01-01' },
+  ]);
+});

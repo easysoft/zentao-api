@@ -233,6 +233,10 @@ Schema:
     "comment": {
       "type": "string",
       "description": "编辑备注。"
+    },
+    "end": {
+      "type": "string",
+      "description": "截止日期"
     }
   },
   "required": [
@@ -273,7 +277,8 @@ const result = await request("baseline/update", {
   "category": [
     "<string>"
   ],
-  "comment": "<string>"
+  "comment": "<string>",
+  "end": "<string>"
 });
 ```
 ## 删除项目基线

@@ -15611,6 +15611,10 @@ export const BUILTIN_MODULES = [
                             "comment": {
                                 "type": "string",
                                 "description": "编辑备注。"
+                            },
+                            "end": {
+                                "type": "string",
+                                "description": "截止日期"
                             }
                         },
                         "required": [
