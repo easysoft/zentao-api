@@ -504,7 +504,7 @@ Schema:
       "items": {
         "type": "string"
       },
-      "description": "步骤类型数组，如 step、group、item"
+      "description": "步骤类型数组，每步对应一个 step、group 或 item，省略时均为 step"
     },
     "reviewer": {
       "type": "string",

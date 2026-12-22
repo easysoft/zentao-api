@@ -51,6 +51,20 @@ function pairs(value: unknown) {
   return Object.entries(value).map(([id, name]) => ({ id: Number(id), name }));
 }
 
+function caseBody(lib: number, fields: Record<string, unknown>) {
+  const { steps, stepType } = fields;
+  if (steps === undefined) return { ...fields, lib };
+  if (!Array.isArray(steps) || !steps.every(step => typeof step === 'string')) {
+    throw new ZentaoError('E_INVALID_PARAM', { param: 'steps', value: 'expected an array of strings' });
+  }
+  // 22.2 保存每一步时直接读取同下标的类型。缺失时可能只写入第一步，随后返回空响应。
+  const types = stepType === undefined ? steps.map(() => 'step') : stepType;
+  if (!Array.isArray(types) || types.length !== steps.length || !types.every(type => ['step', 'group', 'item'].includes(type))) {
+    throw new ZentaoError('E_INVALID_PARAM', { param: 'stepType', value: 'expected one step, group or item per step' });
+  }
+  return { ...fields, lib, stepType: types };
+}
+
 function saveLibrary(requestJSON: ModuleActionRequestCallback): ModuleActionRequestCallback {
   return async info => {
     const { client, timeout, insecure, actionAssistant, signal, options, version, request } = info;
@@ -234,12 +248,12 @@ export function caselibModule(requestJSON: ModuleActionRequestCallback) {
             type: 'object', required,
             properties: {
               ...caseFields, ...stepFields,
-              stepType: { ...strings, description: '步骤类型数组，如 step、group、item' },
+              stepType: { ...strings, description: '步骤类型数组，每步对应一个 step、group 或 item，省略时均为 step' },
               reviewer: { type: 'string', description: '评审人账号' },
             },
           },
         },
-        beforeRequest: async ({ query, data }) => ({ data: { ...data, lib: requiredID('libID', query?.libID) } }),
+        beforeRequest: async ({ query, data }) => ({ data: caseBody(requiredID('libID', query?.libID), data!) }),
       },
       {
         ...inLibrary, name: 'batchCreateCase', display: '批量创建库内用例', type: 'action', resultType: 'text',

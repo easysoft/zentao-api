@@ -126,9 +126,22 @@ describe('caselib API v2', () => {
     const data = { title: 'Case, one', type: 'feature', steps: ['Open, wait'], expects: ['Ready'], lib: 99 };
     const response = await request('caselib/createCase', { libID: 12, data });
     expect(response).toMatchObject({ status: 'fail', writeOutcome: 'rejected', rawMessage: { title: 'required' } });
-    expect(calls[0]).toEqual({ route: 'POST /caselibs/createCase', query: { libID: '12' }, body: { ...data, lib: 12 } });
+    expect(calls[0]).toEqual({ route: 'POST /caselibs/createCase', query: { libID: '12' }, body: { ...data, lib: 12, stepType: ['step'] } });
     expect(data.lib).toBe(99);
     expect(await request('caselib/createCase', { libID: 12, data })).toMatchObject({ status: 'fail', writeOutcome: 'unknown' });
+  });
+
+  test('sends a type for every step on 22.2 and preserves explicit grouped steps', async () => {
+    const calls = mockApi();
+    const fields = { libID: 12, title: 'Save', type: 'feature', steps: ['Open', 'Save'], expects: ['Ready', 'Done'] };
+    await request('caselib/createCase', fields);
+    expect(calls[0].body).toMatchObject({ steps: fields.steps, expects: fields.expects, stepType: ['step', 'step'] });
+    await request('caselib/createCase', { ...fields, stepType: ['group', 'item'] });
+    expect(calls[1].body).toMatchObject({ stepType: ['group', 'item'] });
+    for (const stepType of [[], ['step'], ['step', 'invalid']]) {
+      await expect(request('caselib/createCase', { ...fields, stepType })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
+    }
+    expect(calls).toHaveLength(2);
   });
 
   test('maps structured imports to aligned columns, never overwrites old cases and keeps batch mode separate', async () => {
