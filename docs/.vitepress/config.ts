@@ -62,6 +62,7 @@ export default defineConfig({
             { text: '常见 API 示例', link: '/guide/examples' },
             { text: '本地数据处理', link: '/guide/data-processing' },
             { text: 'Profile 与错误处理', link: '/guide/profiles-and-errors' },
+            { text: '模块注册表与扩展', link: '/guide/module-registry' },
           ],
         },
       ],

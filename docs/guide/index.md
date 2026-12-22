@@ -74,3 +74,4 @@ const result = await request('product/list', {});
 - 阅读 [运行环境](./environments.md) 了解 Node.js、Bun 和浏览器差异。
 - 阅读 [常见 API 示例](./examples.md) 直接套用常见调用方式。
 - 阅读 [本地数据处理](./data-processing.md) 对返回数据做过滤、搜索、排序与摘取。
+- 阅读 [模块注册表与扩展](./module-registry.md) 查询内置动作，或注册自定义模块。

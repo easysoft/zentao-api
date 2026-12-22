@@ -107,8 +107,10 @@ const task = await request('task/create', {
 已有任务通过 `task/update` 的 `execution` 字段移到同一项目下的其他执行。当前账号需要有原执行和目标执行的访问权限。
 
 ```ts
-await request('task/update', { taskID: 42, execution: 34 });
+await request('task/update', { taskID: 42, execution: 34 }, { autoFill: true });
 ```
+
+`autoFill` 会用任务的现值补齐其他字段，见[只更新部分字段](./installation.md#只更新部分字段)。
 
 ## 登记和修正任务工时
 
@@ -313,7 +315,7 @@ await request('bug/update', {
   id: 46,
   uid,
   steps: `<img src="file:${uploaded.data!.id}" alt="复现截图">`,
-}, { client });
+}, { client, autoFill: true });
 ```
 
 也可以直接使用底层客户端。它会自动识别 `FormData`、`Blob`、`ArrayBuffer`、`URLSearchParams` 等原生请求体；普通对象默认按 JSON 发送。

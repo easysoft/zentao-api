@@ -65,10 +65,10 @@ import { ZentaoClient } from 'zentao-api/browser';
 
 ## CDN/script 标签
 
-UMD 构建包会把 API 暴露到 `window.ZentaoAPI`，对应包导出子路径 `./browser/global`。
+浏览器全局包（IIFE 格式）会把 API 暴露到 `window.ZentaoAPI`，对应包导出子路径 `./browser/global`。请在地址中固定版本号，升级时再修改，避免新版本直接影响线上页面。
 
 ```html
-<script src="https://cdn.jsdelivr.net/npm/zentao-api@latest/dist/browser/zentao-api.global.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/zentao-api@0.9.12/dist/browser/zentao-api.global.js"></script>
 <script>
   const client = new window.ZentaoAPI.ZentaoClient('https://zentao.example.com');
   console.log(window.ZentaoAPI.VERSION);

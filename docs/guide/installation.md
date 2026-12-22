@@ -30,7 +30,7 @@ const client = new ZentaoClient({
 | `baseUrl` | `string` | 禅道站点根地址，不包含 `/api.php/v2`。 |
 | `token` | `string` | 禅道 API Token；也可通过 `login()` 获取。 |
 | `actionAssistant` | `ActionAssistant` | 操作辅助工具标记，支持字符串或 `{ name, info? }`，默认不发送。 |
-| `timeout` | `number` | 默认请求超时时间，单位毫秒。 |
+| `timeout` | `number` | 默认请求超时时间，单位毫秒，默认 `10000`。 |
 | `insecure` | `boolean` | 跳过 TLS 证书验证，仅 Node.js 运行时支持。 |
 
 ## 全局选项
@@ -68,6 +68,9 @@ const bugs = await request('bug/list', { productID: 1 });
 | `insecure` | `boolean` | 跳过 TLS 证书验证，仅 Node.js 支持。 |
 | `persistProfiles` | `boolean` | 登录成功后是否把账号、Token 写入本地 profile。 |
 | `throwOnFail` | `boolean` | 当禅道返回 `{ status: "fail" }` 时是否抛出 `E_API_FAILED`，默认 `false`。 |
+| `autoFill` | `boolean` | 更新对象前是否先读取当前值，补齐未传入的字段，默认 `false`。见[只更新部分字段](#只更新部分字段)。 |
+| `renderMarkdown` | `MarkdownRenderer` | 默认的 Markdown 渲染回调。见[用 Markdown 写入富文本](./examples.md#用-markdown-写入富文本)。 |
+| `fileResolver`、`continueOnFileResolveError`、`continueOnFileUploadError`、`onFileError` | — | 富文本图片的解析和失败处理。见 [HTML 富文本图片](./examples.md#html-富文本图片)。 |
 
 单次调用传入的 options 优先级高于全局选项。
 
@@ -79,6 +82,18 @@ const bugs = await request(
 );
 ```
 
+## 只更新部分字段
+
+禅道的更新接口可能用空值覆盖没有提交的字段。只修改部分字段时，请启用 `autoFill`：
+
+```ts
+await request('product/update', { id: 1, name: '新名称' }, { autoFill: true });
+```
+
+SDK 会先读取当前对象，用现值补齐动作支持但没有传入的字段，再提交更新。显式传入的值（包括 `params.data` 中的值）不会被改写。
+
+`autoFill` 只对 `type: 'update'` 的动作生效，并且同一模块要有路径相同的详情动作。不满足条件时，SDK 直接发送更新请求。底层 `client.put()` 不支持自动补齐。
+
 ## 操作辅助工具标记
 
 通过 `actionAssistant` 设置 `ZenTao-Action-Assistant` 请求头，已支持该功能的服务端会将标记记录到操作日志中。客户端构造参数、全局配置和底层或高阶请求均支持同一个 `ActionAssistant` 类型：
@@ -89,10 +104,10 @@ import { request, setGlobalOptions, type ActionAssistant } from 'zentao-api';
 setGlobalOptions({ actionAssistant: 'ZenTao CLI <zentao-cli 0.4.1>' });
 
 const actionAssistant: ActionAssistant = { name: 'AI', info: 'zentao ipd_5.0' };
-await request('bug/update', { id: 7, title: '修复登录失败' }, { actionAssistant });
+await request('bug/update', { id: 7, title: '修复登录失败' }, { autoFill: true, actionAssistant });
 // 发送 ZenTao-Action-Assistant: AI <zentao ipd_5.0>
 
-await request('bug/update', { id: 7, title: '人工修改标题' }, { actionAssistant: '' });
+await request('bug/update', { id: 7, title: '人工修改标题' }, { autoFill: true, actionAssistant: '' });
 // 本次关闭标记，后续请求继续使用全局默认值。
 ```
 
