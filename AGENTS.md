@@ -55,3 +55,4 @@ Unit tests use `bun:test` with `Bun.serve()` mock HTTP servers. Real-env tests (
 ## Commit Convention
 
 English, prefix format: `*|+|- <type>: <message>` (`*` change, `+` add, `-` remove). No emoji.
+Whenever possible, reference the relevant PR or issue ID (e.g., `#123`) in the commit message.
