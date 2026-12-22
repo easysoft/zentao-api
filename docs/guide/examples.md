@@ -152,6 +152,8 @@ await request('story/review', { storyID: 17, result: 'pass' }, { client: reviewe
 
 `caselib/list` 返回当前账号可见的库名和 ID。`caselib/browse` 分页返回指定库中的用例。库内模块可通过 `caselib/modules` 查询，无需先查产品模块。
 
+用例库与测试套件共用 ID 空间。编辑或删除库、创建或导入用例前，SDK 会先核对目标库是否有效。批量写入只核对一次，启用 `autoFill` 的编辑会复用库详情。
+
 ```ts
 const libraries = await request('caselib/list');
 const library = await request('caselib/12');

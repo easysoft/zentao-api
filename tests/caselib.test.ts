@@ -5,6 +5,9 @@ import {
 } from '../src/index';
 
 let server: ReturnType<typeof Bun.serve>;
+const library = { id: 12, name: 'QA', type: 'library', product: 0, deleted: '0' };
+const menu = { status: 'success', libraries: { 12: library.name } };
+const menuCall = { route: 'GET /caselibs/ajaxGetDropMenu', query: { libID: '0', module: 'caselib', method: 'browse' } };
 function mockApi(...responses: unknown[]) {
   const requests: { route: string; query: Record<string, string>; body?: unknown }[] = [];
   server = Bun.serve({
@@ -34,8 +37,8 @@ describe('caselib API v2', () => {
   test('supports the 22.2 registry and distinguishes libraries, module options and cases', async () => {
     const calls = mockApi(
       { status: 'success', libraries: { 12: 'QA', 18: 'SDK' } },
-      { status: 'success', moduleOptionMenu: { 0: '/', 7: '/Login' } },
-      { status: 'success', testcase: { id: 33, lib: 12 } },
+      { status: 'success', libID: 12, moduleOptionMenu: { 0: '/', 7: '/Login' } },
+      { status: 'success', testcase: { id: 33, lib: 12, product: 0, deleted: 0 } },
     );
     expectTypeOf<'caselib' | 'caselib/12' | 'caselib/import'>().toMatchTypeOf<BuiltinRequestName>();
     expectTypeOf<RequestResultFor<'caselib/browse'>>().toEqualTypeOf<DataRecord[]>();
@@ -49,7 +52,7 @@ describe('caselib API v2', () => {
       resultObjectType: 'testcase', data: { id: 33, lib: 12 },
     });
     expect(calls).toEqual([
-      { route: 'GET /caselibs/ajaxGetDropMenu', query: { libID: '0', module: 'caselib', method: 'browse' } },
+      menuCall,
       { route: 'GET /caselibs/createCase', query: { libID: '12' } },
       { route: 'GET /caselibs/viewCase', query: { caseID: '33', version: '2' } },
     ]);
@@ -75,8 +78,8 @@ describe('caselib API v2', () => {
   });
 
   test('uses both path and query IDs and preserves private settings during a partial edit', async () => {
-    const lib = { id: 12, name: 'QA', acl: 'private', desc: 'keep', whitelist: 'a,b' };
-    const calls = mockApi({ status: 'success', lib }, { status: 'success', lib });
+    const lib = { ...library, acl: 'private', desc: 'keep', whitelist: 'a,b' };
+    const calls = mockApi({ status: 'success', lib }, { status: 'success', lib }, undefined, menu);
     setGlobalOptions({ version: 'ipd6.1' });
     expect((await request('caselib/12')).data).toEqual(lib);
     await request('caselib/update', { id: 12, data: { name: 'Renamed' } }, { autoFill: true });
@@ -85,12 +88,13 @@ describe('caselib API v2', () => {
     expect(calls).toEqual([
       { route: 'GET /caselibs/12', query }, { route: 'GET /caselibs/12', query },
       { route: 'PUT /caselibs/12', query, body: { name: 'Renamed', acl: 'private', desc: 'keep', whitelist: ['a', 'b'] } },
+      menuCall,
       { route: 'DELETE /caselibs/12', query },
     ]);
   });
 
   test('edits 22.2 libraries without ACL fields and refuses to publish a requested private library', async () => {
-    const calls = mockApi({ status: 'success', lib: { id: 12, name: 'QA', desc: 'keep' } });
+    const calls = mockApi({ status: 'success', lib: { ...library, desc: 'keep' } });
     await request('caselib/update', { id: 12, name: 'Renamed' }, { autoFill: true });
     expect(calls[1].body).toEqual({ name: 'Renamed', desc: 'keep' });
     for (const version of ['22.2', '23.0', 'biz14.0', 'max9.0', 'ipd6.0']) {
@@ -103,6 +107,34 @@ describe('caselib API v2', () => {
     await expect(request('caselib/update', { id: 12, name: 'QA' })).rejects.toMatchObject({ code: 'E_MISSING_PARAM' });
     await expect(request('caselib/create', { name: 'QA', acl: 'privte' })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
     expect(calls).toHaveLength(2);
+  });
+
+  test('rejects missing libraries, deleted libraries, suites, fallback modules and product cases', async () => {
+    const deleted = { status: 'success', lib: { ...library, deleted: 1 } };
+    const calls = mockApi(
+      { status: 'success', load: { alert: 'Missing' } }, deleted, { status: 'success', lib: { ...library, type: 'suite' } },
+      { status: 'success', libID: 99, moduleOptionMenu: ['/'] },
+      { status: 'success', testcase: { id: 33, lib: 0, product: 1, deleted: 0 } }, deleted, deleted,
+    );
+    for (let i = 0; i < 3; i++) expect((await request('caselib/12')).status).toBe('fail');
+    expect((await request('caselib/modules', { libID: 12 })).status).toBe('fail');
+    expect((await request('caselib/viewCase', { caseID: 33 })).status).toBe('fail');
+    expect(await request('caselib/12', {}, { raw: true })).toEqual(deleted);
+    await expect(request('caselib/update', { libID: 12, name: 'Edit' }, { autoFill: true }))
+      .rejects.toMatchObject({ code: 'E_API_FAILED', writeOutcome: 'not-sent' });
+    expect(calls.every(call => call.route.startsWith('GET '))).toBe(true);
+  });
+
+  test('does not write to absent libraries or conflicting library IDs', async () => {
+    const unavailable = { status: 'success', libraries: { 99: 'Other' } };
+    const calls = mockApi(...Array(5).fill(unavailable));
+    const row = { title: 'A', type: 'feature' };
+    await expect(request('caselib/delete', { id: 99, libID: 12 })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
+    for (const action of ['delete', 'update', 'createCase', 'batchCreateCase', 'import']) {
+      await expect(request('caselib/' + action, { libID: 12, name: 'Edit', ...row, cases: [row] }, { raw: true }))
+        .rejects.toMatchObject({ code: 'E_API_FAILED', writeOutcome: 'not-sent' });
+    }
+    expect(calls).toEqual(Array(5).fill(menuCall));
   });
 
   test('recovers only a unique new ID from an empty create response without repeating the POST', async () => {
@@ -122,30 +154,30 @@ describe('caselib API v2', () => {
   });
 
   test('pins creation to the selected library, preserves step arrays and propagates validation failures', async () => {
-    const calls = mockApi({ result: 'fail', message: { title: 'required' } }, new Response('<html>error</html>'));
+    const calls = mockApi(menu, { result: 'fail', message: { title: 'required' } }, menu, new Response('<html>error</html>'));
     const data = { title: 'Case, one', type: 'feature', steps: ['Open, wait'], expects: ['Ready'], lib: 99 };
     const response = await request('caselib/createCase', { libID: 12, data });
     expect(response).toMatchObject({ status: 'fail', writeOutcome: 'rejected', rawMessage: { title: 'required' } });
-    expect(calls[0]).toEqual({ route: 'POST /caselibs/createCase', query: { libID: '12' }, body: { ...data, lib: 12, stepType: ['step'] } });
+    expect(calls[1]).toEqual({ route: 'POST /caselibs/createCase', query: { libID: '12' }, body: { ...data, lib: 12, stepType: ['step'] } });
     expect(data.lib).toBe(99);
     expect(await request('caselib/createCase', { libID: 12, data })).toMatchObject({ status: 'fail', writeOutcome: 'unknown' });
   });
 
   test('sends a type for every step on 22.2 and preserves explicit grouped steps', async () => {
-    const calls = mockApi();
+    const calls = mockApi(menu, undefined, menu);
     const fields = { libID: 12, title: 'Save', type: 'feature', steps: ['Open', 'Save'], expects: ['Ready', 'Done'] };
     await request('caselib/createCase', fields);
-    expect(calls[0].body).toMatchObject({ steps: fields.steps, expects: fields.expects, stepType: ['step', 'step'] });
+    expect(calls[1].body).toMatchObject({ steps: fields.steps, expects: fields.expects, stepType: ['step', 'step'] });
     await request('caselib/createCase', { ...fields, stepType: ['group', 'item'] });
-    expect(calls[1].body).toMatchObject({ stepType: ['group', 'item'] });
+    expect(calls[3].body).toMatchObject({ stepType: ['group', 'item'] });
     for (const stepType of [[], ['step'], ['step', 'invalid']]) {
       await expect(request('caselib/createCase', { ...fields, stepType })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
     }
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(4);
   });
 
   test('maps structured imports to aligned columns, never overwrites old cases and keeps batch mode separate', async () => {
-    const calls = mockApi();
+    const calls = mockApi(menu, undefined, menu);
     setGlobalOptions({ version: 'ipd6.1' });
     const first = { title: 'A', type: 'feature', pri: 1, module: 4, stage: ['unittest'] };
     const second = { title: 'B', type: 'config', keywords: 'x,y' };
@@ -158,7 +190,9 @@ describe('caselib API v2', () => {
       id: [45], insert: 0, lib: [99], cases: [{ ...first, steps: ['Open', 'Save'], expects: ['Ready', 'Done'] }, second],
     } });
     expect(calls).toEqual([
+      menuCall,
       { route: 'POST /caselibs/batchCreateCase', query: { libID: '12' }, body: columns },
+      menuCall,
       { route: 'POST /caselibs/showImport', query: { libID: '12' }, body: {
         ...columns, lib: [12, 12], steps: ['1. Open\n2. Save', ''], expects: ['1. Ready\n2. Done', ''], insert: 1, isEndPage: 1,
       } },
@@ -166,7 +200,7 @@ describe('caselib API v2', () => {
   });
 
   test('imports 22.2 cases without a web upload session, validating all rows before the first write', async () => {
-    const calls = mockApi();
+    const calls = mockApi(menu);
     const first = { title: 'A', type: 'feature', steps: ['Open', 'Save'], expects: ['Ready', 'Done'] };
     const second = { title: 'B', type: 'config', stage: ['unittest'] };
     await expect(request('caselib/import', { libID: 12, cases: [first, { ...second, steps: [1] }] }))
@@ -178,6 +212,7 @@ describe('caselib API v2', () => {
     const query = { libID: '12' };
     const fields = { lib: 12, module: 0, pri: 3, precondition: '', keywords: '' };
     expect(calls).toEqual([
+      menuCall,
       { route, query, body: { ...fields, ...first, stage: [], stepType: ['step', 'step'] } },
       { route, query, body: { ...fields, ...second, steps: [], expects: [], stepType: [] } },
     ]);
@@ -185,7 +220,7 @@ describe('caselib API v2', () => {
 
   test('stops 22.2 imports on the first unconfirmed row and never retries a partial write', async () => {
     const failure = { result: 'fail', message: 'Invalid module' };
-    const calls = mockApi(failure, undefined, failure, undefined, new Response('', { status: 403 }), new Response(''));
+    const calls = mockApi(menu, failure, menu, undefined, failure, menu, undefined, new Response('', { status: 403 }), menu, new Response(''));
     const cases = ['A', 'B', 'C'].map(title => ({ title, type: 'feature' }));
     const run = () => request('caselib/import', { libID: 12, cases }, { throwOnFail: false });
     expect(await run()).toMatchObject({ status: 'fail', writeOutcome: 'rejected', message: 'Invalid module' });
@@ -196,7 +231,7 @@ describe('caselib API v2', () => {
       code: 'E_HTTP_ERROR', writeOutcome: 'unknown', details: { status: 403, confirmed: 1, total: 3 },
     });
     expect(await run()).toMatchObject({ status: 'fail', writeOutcome: 'unknown', raw: { confirmed: 0, total: 3 } });
-    expect(calls.map(call => (call.body as DataRecord).title)).toEqual(['A', 'A', 'B', 'A', 'B', 'A']);
+    expect(calls.filter(call => call.body).map(call => (call.body as DataRecord).title)).toEqual(['A', 'A', 'B', 'A', 'B', 'A']);
   });
 
   test('rejects invalid scopes and incomplete batch rows before sending a request', async () => {

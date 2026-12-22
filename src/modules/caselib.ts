@@ -1,4 +1,5 @@
 import { ZentaoError } from '../misc/errors.js';
+import { getGlobalOptions } from '../misc/global-options.js';
 import { assertSupportedVersion, parseZentaoVersion, supportsZentaoVersion } from '../misc/zentao-version.js';
 import { classifyWriteReceipt, positiveID } from '../request/write-outcome.js';
 import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
@@ -16,7 +17,15 @@ const library = {
   path: '/caselibs/{libID}',
   pathParams: { libID: '用例库 ID' },
   // API v2 自动填的是 caselibID，控制器实际读取 libID。
-  beforeRequest: async ({ id }: ModuleActionRequest) => ({ query: { libID: requiredID('libID', id) } }),
+  beforeRequest: async ({ id, params }: ModuleActionRequest) => {
+    const libID = requiredID('libID', id);
+    for (const key of ['id', 'caselibID', 'libID']) {
+      if (params[key] !== undefined && positiveID(params[key]) !== libID) {
+        throw new ZentaoError('E_INVALID_PARAM', { param: key, value: String(params[key]) });
+      }
+    }
+    return { query: { libID } };
+  },
 };
 const libraryFields = {
   name: { type: 'string', description: '用例库名称' },
@@ -62,9 +71,26 @@ function caseBody(lib: number, fields: Record<string, unknown>) {
   return { ...fields, lib, stepType: types };
 }
 
+type RequestInfo = Parameters<ModuleActionRequestCallback>[0];
+
+async function visibleLibraries({ client, timeout, insecure, actionAssistant, signal }: RequestInfo) {
+  const raw = await client.get(menu, { query: menuQuery, timeout, insecure, actionAssistant, signal });
+  return isRecord(raw) && raw.status === 'success' ? pairs(raw.libraries) : undefined;
+}
+
+// 22.2 会接受已删除的库 ID，并把新增用例写入该库。每次批量写入只检查一次。
+async function checkLibrary(info: RequestInfo) {
+  const write = getWriteAttempt(info);
+  if (write) write.phase = 'preparing';
+  const id = requiredID('libID', info.request.query?.libID);
+  if (!(await visibleLibraries(info))?.some(item => item.id === id)) {
+    throw new ZentaoError('E_API_FAILED', { message: 'Cannot verify an accessible case library.' });
+  }
+}
+
 function saveLibrary(requestJSON: ModuleActionRequestCallback): ModuleActionRequestCallback {
   return async info => {
-    const { client, timeout, insecure, actionAssistant, signal, options, version, request } = info;
+    const { options, version, request } = info;
     const write = getWriteAttempt(info);
     if (write) write.phase = 'preparing';
     const acl = request.data?.acl;
@@ -75,22 +101,19 @@ function saveLibrary(requestJSON: ModuleActionRequestCallback): ModuleActionRequ
     if (acl === 'private') assertSupportedVersion(version ?? null, aclVersions, 'caselib/' + request.action.name + '.acl');
     if (request.action.type === 'update') {
       if (acl === undefined && version && supportsCaselibAcl(version)) throw new ZentaoError('E_MISSING_PARAM', { param: 'acl' });
+      if (!(options.autoFill ?? getGlobalOptions().autoFill)) await checkLibrary(info);
       return requestJSON(info);
     }
 
     // 部分版本成功创建库时只有 HTTP 200 空响应。仅认领本次请求后新增、名称唯一匹配的库，不重发 POST。
     const name = String(request.data?.name ?? '').trim();
-    const lookup = async () => {
-      const raw = await client.get(menu, { query: menuQuery, timeout, insecure, actionAssistant, signal });
-      return isRecord(raw) && raw.status === 'success' ? pairs(raw.libraries) : undefined;
-    };
-    const before = options.raw ? undefined : await lookup();
+    const before = options.raw ? undefined : await visibleLibraries(info);
     const response = await requestJSON(info);
     if (!isRecord(response) || response.httpStatus !== 200 || response.responseText !== '') return response;
     if (options.raw) return undefined;
     if (before && name && !before.some(item => item.name === name)) {
       if (write) write.outcome = 'unknown';
-      const matches = (await lookup())?.filter(item => item.name === name);
+      const matches = (await visibleLibraries(info))?.filter(item => item.name === name);
       const id = matches?.length === 1 && positiveID(matches[0].id);
       if (id && !before.some(item => item.id === id)) {
         if (write) write.outcome = 'confirmed';
@@ -182,6 +205,7 @@ function importCases(requestJSON: ModuleActionRequestCallback): ModuleActionRequ
     if (write) write.phase = 'preparing';
     const id = requiredID('libID', info.request.query?.libID);
     const rows = batchRows(info.request);
+    await checkLibrary(info);
     if (info.version && parseZentaoVersion(info.version).edition) {
       const lines = (values: string[]) => values.map((line, index) => (index + 1) + '. ' + line).join('\n');
       const body = {
@@ -220,6 +244,24 @@ function importCases(requestJSON: ModuleActionRequestCallback): ModuleActionRequ
 export function caselibModule(requestJSON: ModuleActionRequestCallback) {
   const common = { minVersion, request: requestJSON };
   const save = saveLibrary(requestJSON);
+  const write: ModuleActionRequestCallback = async info => {
+    await checkLibrary(info);
+    return requestJSON(info);
+  };
+  const read: ModuleActionRequestCallback = async info => {
+    const raw = await requestJSON(info);
+    if (info.options.raw || (isRecord(raw) && raw.status === 'fail')) return raw;
+    const { action, id, query } = info.request;
+    if (isRecord(raw)) {
+      // 详情可能返回跳转提示或同表的测试套件，模块选项也可能指向默认库。
+      if (action.name === 'get' && isRecord(raw.lib) && positiveID(raw.lib.id) === id && raw.lib.type === 'library'
+        && Number(raw.lib.product) === 0 && Number(raw.lib.deleted) === 0) return raw;
+      if (action.name === 'modules' && positiveID(raw.libID) === query?.libID) return raw;
+      if (action.name === 'viewCase' && isRecord(raw.testcase) && positiveID(raw.testcase.id) === query?.caseID
+        && positiveID(raw.testcase.lib) && Number(raw.testcase.product) === 0 && Number(raw.testcase.deleted) === 0) return raw;
+    }
+    return { status: 'fail', message: 'Unexpected case library or case in caselib/' + action.name + '.' };
+  };
   const inLibrary = {
     ...common, params: [libID],
     beforeRequest: async ({ query }: ModuleActionRequest) => ({ query: { ...query, libID: requiredID('libID', query?.libID) } }),
@@ -235,7 +277,7 @@ export function caselibModule(requestJSON: ModuleActionRequestCallback) {
         resultGetter: data => isRecord(data) ? pairs(data.libraries) : undefined,
       },
       {
-        ...common, ...library, name: 'get', display: '获取用例库详情', type: 'get', resultType: 'object', resultGetter: 'lib',
+        ...library, minVersion, request: read, name: 'get', display: '获取用例库详情', type: 'get', resultType: 'object', resultGetter: 'lib',
       },
       {
         name: 'create', minVersion, display: '创建用例库', type: 'create', resultType: 'object', path: '/caselibs',
@@ -249,7 +291,7 @@ export function caselibModule(requestJSON: ModuleActionRequestCallback) {
         requestBody: { required: true, schema: { type: 'object', required: ['name'], properties: libraryFields } },
       },
       {
-        ...common, ...library, name: 'delete', display: '删除用例库', type: 'delete', resultType: 'text', resultGetter: 'message',
+        ...library, minVersion, request: write, name: 'delete', display: '删除用例库', type: 'delete', resultType: 'text', resultGetter: 'message',
       },
       {
         ...inLibrary, name: 'browse', display: '浏览库内用例', type: 'list', resultType: 'list', resultObjectType: 'testcase',
@@ -264,20 +306,21 @@ export function caselibModule(requestJSON: ModuleActionRequestCallback) {
         ],
       },
       {
-        ...inLibrary, name: 'modules', display: '获取库内模块选项', type: 'list', resultType: 'list', resultObjectType: 'module',
+        ...inLibrary, request: read, name: 'modules', display: '获取库内模块选项', type: 'list', resultType: 'list', resultObjectType: 'module',
         path: '/caselibs/createCase', method: 'get', description: '返回可选模块的 ID 和路径，根模块 ID 为 0。需库内建用例权限。',
         resultGetter: data => isRecord(data) ? pairs(data.moduleOptionMenu) : undefined,
       },
       {
-        ...common, name: 'viewCase', display: '获取库内用例详情', type: 'get', resultType: 'object', resultObjectType: 'testcase',
+        minVersion, request: read, name: 'viewCase', display: '获取库内用例详情', type: 'get', resultType: 'object', resultObjectType: 'testcase',
         path: '/caselibs/viewCase', resultGetter: 'testcase',
+        beforeRequest: async ({ query }) => ({ query: { ...query, caseID: requiredID('caseID', query?.caseID) } }),
         params: [
           { name: 'caseID', type: 'number', required: true, description: '用例 ID' },
           { name: 'version', type: 'number', description: '用例版本，默认最新' },
         ],
       },
       {
-        ...inLibrary, name: 'createCase', display: '创建库内用例', type: 'action', resultType: 'text',
+        ...inLibrary, request: write, name: 'createCase', display: '创建库内用例', type: 'action', resultType: 'text',
         path: '/caselibs/createCase', resultGetter: 'message',
         description: '保存后可通过 browse 查询用例 ID。',
         requestBody: {
@@ -294,7 +337,7 @@ export function caselibModule(requestJSON: ModuleActionRequestCallback) {
         beforeRequest: async ({ query, data }) => ({ data: caseBody(requiredID('libID', query?.libID), data!) }),
       },
       {
-        ...inLibrary, name: 'batchCreateCase', display: '批量创建库内用例', type: 'action', resultType: 'text',
+        ...inLibrary, request: write, name: 'batchCreateCase', display: '批量创建库内用例', type: 'action', resultType: 'text',
         path: '/caselibs/batchCreateCase', resultGetter: 'message', requestBody: batchBody(false),
         beforeRequest: async command => ({
           query: { libID: requiredID('libID', command.query?.libID) }, data: batchColumns(batchRows(command)),
