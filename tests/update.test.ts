@@ -243,3 +243,16 @@ test('productplan/update preserves multiple branches and accepts the existing br
     { title: 'Old', branch: [4, 5] },
   ]);
 });
+
+test('testcase/update retains stages, linked cases and the original classification', async () => {
+  const fields = { branch: 3, scene: 11, color: '#ff0000', keywords: 'search,filter' };
+  const { bodies } = setup({ testcase: {
+    ...fields, title: 'Old', stage: 'unit,system', linkCase: '17,18', version: 3, lastRunner: 'qa',
+  } });
+  await request('testcase/update', { id: 7, title: 'New' });
+  await request('testcase/update', { id: 7, stage: [], linkCase: [], data: { keywords: '', scene: 0 } });
+  expect(bodies).toEqual([
+    { ...fields, title: 'New', stage: ['unit', 'system'], linkCase: ['17', '18'] },
+    { ...fields, title: 'Old', stage: [], linkCase: [], keywords: '', scene: 0 },
+  ]);
+});

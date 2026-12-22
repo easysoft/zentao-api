@@ -367,6 +367,38 @@ Schema:
         "type": "string"
       },
       "description": "用例步骤类型(step 步骤 | group 父级步骤), 如果是嵌套用例步骤，可以通过key表示嵌套关系 {\"1\": \"group\", \"1.1\": \"group\", \"1.1.1\": \"step\"}"
+    },
+    "branch": {
+      "type": "integer",
+      "description": "所属分支ID",
+      "format": "int32"
+    },
+    "scene": {
+      "type": "integer",
+      "description": "所属场景ID",
+      "format": "int32"
+    },
+    "color": {
+      "type": "string",
+      "description": "标题颜色"
+    },
+    "keywords": {
+      "type": "string",
+      "description": "关键词"
+    },
+    "stage": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "适用阶段"
+    },
+    "linkCase": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "相关用例ID"
     }
   },
   "required": [
@@ -424,6 +456,16 @@ const result = await request("testcase/update", {
     "<string>"
   ],
   "stepType": [
+    "<string>"
+  ],
+  "branch": 1,
+  "scene": 1,
+  "color": "<string>",
+  "keywords": "<string>",
+  "stage": [
+    "<string>"
+  ],
+  "linkCase": [
     "<string>"
   ]
 });
