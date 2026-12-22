@@ -231,3 +231,15 @@ test.each(['product', 'execution'])('%s/update retains a private access list and
   expect(bodies[0]).toMatchObject({ acl: 'private', whitelist: ['dev', 'qa'] });
   expect(bodies[1].whitelist).toEqual([]);
 });
+
+test('productplan/update preserves multiple branches and accepts the existing branchID option', async () => {
+  const { bodies } = setup({ productplan: { id: 7, title: 'Old', branch: '2,3' } });
+  await request('productplan/update', { id: 7, title: 'New' });
+  await request('productplan/update', { id: 7, data: JSON.stringify({ branchID: 0 }) });
+  await request('productplan/update', { id: 7, branch: [4, 5] });
+  expect(bodies).toEqual([
+    { title: 'New', branch: ['2', '3'] },
+    { title: 'Old', branchID: 0, branch: [0] },
+    { title: 'Old', branch: [4, 5] },
+  ]);
+});

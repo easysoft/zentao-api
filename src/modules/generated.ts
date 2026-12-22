@@ -2586,6 +2586,13 @@ export const BUILTIN_MODULES = [
                             "desc": {
                                 "type": "string",
                                 "description": "计划描述 (HTML)"
+                            },
+                            "branch": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "所属分支ID"
                             }
                         },
                         "required": [

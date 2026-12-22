@@ -248,6 +248,13 @@ Schema:
     "desc": {
       "type": "string",
       "description": "计划描述 (HTML)"
+    },
+    "branch": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "所属分支ID"
     }
   },
   "required": [
@@ -286,7 +293,10 @@ const result = await request("productplan/update", {
   "begin": "<string>",
   "end": "<string>",
   "branchID": 1,
-  "desc": "<string>"
+  "desc": "<string>",
+  "branch": [
+    "<string>"
+  ]
 });
 ```
 ## 删除产品计划

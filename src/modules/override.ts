@@ -671,6 +671,11 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     });
   });
 
+  // 兼容原有单分支参数。编辑表单实际读取 branch 数组，显式指定主分支 0 也应覆盖预读值。
+  extendModuleAction('productplan', 'update', {
+    beforeRequest: async ({ data }) => data?.branchID == null ? {} : { data: { ...data, branch: [data.branchID] } },
+  });
+
   // confirmClose 是控制器参数，留在 JSON body 中会被误当成反馈表字段。
   extendModuleAction('feedback', 'close', {
     beforeRequest: async (command) => {
