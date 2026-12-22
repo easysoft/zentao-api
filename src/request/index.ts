@@ -120,8 +120,21 @@ function fillTestcaseSteps(
     ? Object.fromEntries(rows.map(row => [`0${row.name}`, row[field]]))
     : rows.map(row => row[field]);
   const body: Record<string, unknown> = { ...data, steps: column('desc') };
-  if (!explicitBodyFieldSource(params, data, 'expects')) body.expects = column('expect');
-  if (!explicitBodyFieldSource(params, data, 'stepType')) body.stepType = column('type');
+  for (const [key, field] of [['expects', 'expect'], ['stepType', 'type']] as const) {
+    const source = explicitBodyFieldSource(params, data, key);
+    if (!source) {
+      body[key] = column(field);
+    } else if (nested) {
+      // 只改预期或类型时，也要和补齐的步骤使用同一组键，否则服务端找不到对应值。
+      const raw = source[key];
+      const values = typeof raw === 'string' ? raw.split(',') : raw;
+      if (Array.isArray(values) && values.length) {
+        body[key] = Object.fromEntries(rows.map(({ name }, i) => [`0${name}`, values[i]]));
+      } else if (isRecord(values)) {
+        body[key] = Object.fromEntries(rows.map(({ name }) => [`0${name}`, values[name] ?? values[`0${name}`]]));
+      }
+    }
+  }
   params.data = typeof params.data === 'string' ? JSON.stringify(body) : body;
 }
 

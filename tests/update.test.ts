@@ -435,3 +435,21 @@ test('execution/update keeps the original team, stage settings, status and descr
     { ...original, percent: 0, desc: '', team: 'QA' },
   ]);
 });
+
+test('testcase/update aligns explicit results and types with the original grouped step keys', async () => {
+  const { bodies } = setup({ testcase: { title: 'Old', steps: [
+    { name: '1', desc: 'Group', type: 'group' },
+    { name: '1.1', desc: 'Child', type: 'item', expect: 'A' },
+    { name: '2', desc: 'Last', type: 'step', expect: 'B' },
+  ] } });
+  await request('testcase/update', { id: 7, expects: ['', 'Updated', 'B'] });
+  await request('testcase/update', { id: 7, data: JSON.stringify({
+    expects: { '1.1': 'Updated', 2: 'B' }, stepType: { 1: 'group', '1.1': 'step', 2: 'step' },
+  }) });
+  for (const body of bodies) {
+    const { steps, expects, stepType } = body as Record<string, Record<string, string>>;
+    const keys = Object.keys(steps);
+    expect(keys.map(key => expects[key] ?? '')).toEqual(['', 'Updated', 'B']);
+    expect(keys.map(key => stepType[key])).toEqual(['group', body === bodies[0] ? 'item' : 'step', 'step']);
+  }
+});
