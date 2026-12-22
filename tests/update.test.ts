@@ -454,7 +454,7 @@ test('testcase/update aligns explicit results and types with the original groupe
   }
 });
 
-test.each(['story', 'epic'])('%s/update keeps all reviewers when only the title changes', async module => {
+test.each(['story', 'epic', 'requirement'])('%s/update keeps all reviewers when only the title changes', async module => {
   const { events, bodies } = setup({ [module]: {
     title: 'Old', status: 'reviewing', reviewer: ['qa', 'pm'], pendingReviewer: 'pm', notReview: ['pm'], reviewedBy: 'qa',
   } });
