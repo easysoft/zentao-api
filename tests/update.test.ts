@@ -135,3 +135,17 @@ test.each(['story', 'epic', 'requirement'])('%s/update retains CC, keywords and 
   await request(`${module}/update`, { id: 7, sourceNote: '', data: JSON.stringify({ mailto: [], keywords: '' }) });
   expect(bodies[1]).toMatchObject({ sourceNote: '', mailto: [], keywords: '' });
 });
+
+test('ticket/update preserves priority, estimate and CC on older servers', async () => {
+  const { bodies } = setup({ ticket: {
+    id: 7, title: 'Old', pri: 1, estimate: '1.50', mailto: 'qa,pm', keywords: 'critical',
+    deadline: '2026-12-30', assignedTo: 'owner', openedBuild: '1,2', status: 'doing',
+  } }, 'biz13.3');
+  await request('ticket/update', { id: 7, title: 'New' });
+  expect(bodies[0]).toEqual({
+    title: 'New', pri: 1, estimate: 1.5, mailto: ['qa', 'pm'], keywords: 'critical',
+    deadline: '2026-12-30', assignedTo: 'owner', openedBuild: ['1', '2'],
+  });
+  await request('ticket/update', { id: 7, pri: 2, data: { pri: 4, estimate: 0, mailto: [] } });
+  expect(bodies[1]).toMatchObject({ pri: 4, estimate: 0, mailto: [] });
+});

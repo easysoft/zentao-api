@@ -472,6 +472,27 @@ Schema:
         "type": "string"
       },
       "description": "影响版本"
+    },
+    "pri": {
+      "type": "integer",
+      "description": "优先级",
+      "format": "int32"
+    },
+    "estimate": {
+      "type": "number",
+      "description": "预计工时",
+      "format": "float"
+    },
+    "mailto": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "抄送给"
+    },
+    "keywords": {
+      "type": "string",
+      "description": "关键词"
     }
   }
 }
@@ -515,7 +536,13 @@ const result = await request("ticket/update", {
   "deadline": "<string>",
   "openedBuild": [
     "<string>"
-  ]
+  ],
+  "pri": 1,
+  "estimate": 1,
+  "mailto": [
+    "<string>"
+  ],
+  "keywords": "<string>"
 });
 ```
 ## 删除工单
