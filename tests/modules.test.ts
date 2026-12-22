@@ -691,9 +691,7 @@ describe('builtin overrides (override.ts)', () => {
 
   test.each([
     ['product', 'create'],
-    ['product', 'update'],
     ['execution', 'create'],
-    ['execution', 'update'],
   ] as const)('%s/%s defaults acl to open', (moduleName, actionName) => {
     const properties = getModuleAction(moduleName, actionName)!.requestBody?.schema?.properties as Record<
       string,

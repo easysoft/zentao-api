@@ -727,14 +727,9 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     },
   });
 
-  // 修改 acl 字段默认值为 open
-  [
-    ['product', 'create'],
-    ['product', 'update'],
-    ['execution', 'create'],
-    ['execution', 'update'],
-  ].forEach(([moduleName, actionName]) => {
-    extendModuleAction(moduleName, actionName, (action) => {
+  // 只在创建时默认公开，编辑时不能用默认值覆盖已有访问权限。
+  ['product', 'execution'].forEach(moduleName => {
+    extendModuleAction(moduleName, 'create', (action) => {
       const properties = action.requestBody!.schema?.properties as Record<string, Record<string, unknown>>;
       if(properties.acl && properties.acl.defaultValue === undefined) {
         properties.acl.defaultValue = 'open';

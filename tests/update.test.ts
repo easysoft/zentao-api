@@ -24,6 +24,21 @@ afterEach(() => {
   setGlobalOptions({ client: undefined, version: undefined, autoFill: undefined });
 });
 
+test.each(['product', 'execution'])('%s/update never defaults a missing acl to open', async module => {
+  const params = { id: 7, name: 'new', begin: '2026-01-01', end: '2026-01-02' };
+  const detail: Record<string, unknown> = { id: 7, name: 'old' };
+  const { bodies } = setup({ [module]: detail });
+  await request(`${module}/update`, params, { autoFill: false });
+  await request(`${module}/update`, params);
+  detail.acl = 'private';
+  await request(`${module}/update`, params);
+  await request(`${module}/update`, { ...params, data: { acl: 'open' } });
+  expect(bodies[0]).not.toHaveProperty('acl');
+  expect(bodies[1]).not.toHaveProperty('acl');
+  expect(bodies[2].acl).toBe('private');
+  expect(bodies[3].acl).toBe('open');
+});
+
 test.each(['22.5', '23.1'])('preserves testcase descriptions, results and types on %s', async version => {
   const { bodies, events } = setup({ testcase: {
     title: 'old', pri: 1, steps: [
