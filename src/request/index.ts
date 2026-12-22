@@ -214,6 +214,11 @@ async function autoFillUpdateParams(
         continue;
       }
       const value = current[key];
+      // 不符合项编辑时服务端默认写入当天。改派时应由服务端记录新的指派时间。
+      if (module.name === 'nc' && action.name === 'update' && key === 'assignedDate') {
+        const source = explicitBodyFieldSource(params, data, 'assignedTo');
+        if (!value || (source && source.assignedTo !== current.assignedTo)) continue;
+      }
       // 待办详情返回 YYYYMMDD，编辑接口要求 YYYY-MM-DD。
       if (module.name === 'todo' && action.name === 'update' && key === 'date' && typeof value === 'string') {
         filled[key] = value.replace(/^(\d{4})(\d{2})(\d{2})$/, '$1-$2-$3');

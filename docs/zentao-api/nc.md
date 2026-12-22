@@ -357,6 +357,10 @@ Schema:
       "type": "string",
       "description": "指派人账号。"
     },
+    "assignedDate": {
+      "type": "string",
+      "description": "指派时间。自动补全时，指派人未变则保留已有的指派时间。"
+    },
     "deadline": {
       "type": "string",
       "description": "计划解决日期。"
@@ -413,6 +417,7 @@ const result = await request("nc/update", {
   "listID": 1,
   "severity": 1,
   "assignedTo": "<string>",
+  "assignedDate": "<string>",
   "deadline": "<string>",
   "desc": "<string>",
   "deliverable": 1

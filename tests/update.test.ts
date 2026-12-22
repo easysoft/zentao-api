@@ -358,6 +358,34 @@ test('nc/update preserves an existing deliverable and accepts a replacement', as
   ]);
 });
 
+test('nc/update preserves the assignment time only while the assignee stays the same', async () => {
+  const nc = { title: 'Old', severity: 2, assignedTo: 'qa', assignedDate: '2026-11-08 11:35:42' };
+  const { bodies } = setup({ nc }, 'ipd6.1');
+  await request('nc/update', { id: 7, title: 'New' });
+  await request('nc/update', { id: 7, severity: 1, assignedTo: 'qa' });
+  await request('nc/update', { id: 7, assignedTo: 'dev' });
+  await request('nc/update', { id: 7, assignedTo: 'qa', data: JSON.stringify({ assignedTo: '' }) });
+  await request('nc/update', { id: 7, assignedTo: 'dev', data: { assignedDate: '2026-12-10 10:00:00' } });
+  expect(bodies).toEqual([
+    { ...nc, title: 'New' },
+    { ...nc, severity: 1 },
+    { title: 'Old', severity: 2, assignedTo: 'dev' },
+    { title: 'Old', severity: 2, assignedTo: '' },
+    { ...nc, assignedTo: 'dev', assignedDate: '2026-12-10 10:00:00' },
+  ]);
+});
+
+test('nc/update skips a blank assignment time and respects an explicit date', async () => {
+  const nc = { title: 'Old', severity: 2, assignedTo: '' };
+  const { bodies } = setup({ nc: { ...nc, assignedDate: '' } });
+  await request('nc/update', { id: 7, title: 'New' });
+  await request('nc/update', { id: 7, assignedTo: 'qa', assignedDate: '2026-12-10 10:00:00' });
+  expect(bodies).toEqual([
+    { ...nc, title: 'New' },
+    { ...nc, assignedTo: 'qa', assignedDate: '2026-12-10 10:00:00' },
+  ]);
+});
+
 test('baseline/update keeps the end date and category while accepting an explicit date change', async () => {
   const { bodies } = setup({ baseline: { title: 'Old', version: 'V1', category: '1,2', end: '2026-12-31', reviewID: 9 } });
   await request('baseline/update', { id: 7, title: 'New' });
