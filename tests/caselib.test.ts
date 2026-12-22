@@ -146,6 +146,7 @@ describe('caselib API v2', () => {
 
   test('maps structured imports to aligned columns, never overwrites old cases and keeps batch mode separate', async () => {
     const calls = mockApi();
+    setGlobalOptions({ version: 'ipd6.1' });
     const first = { title: 'A', type: 'feature', pri: 1, module: 4, stage: ['unittest'] };
     const second = { title: 'B', type: 'config', keywords: 'x,y' };
     const columns = {
@@ -162,6 +163,40 @@ describe('caselib API v2', () => {
         ...columns, lib: [12, 12], steps: ['1. Open\n2. Save', ''], expects: ['1. Ready\n2. Done', ''], insert: 1, isEndPage: 1,
       } },
     ]);
+  });
+
+  test('imports 22.2 cases without a web upload session, validating all rows before the first write', async () => {
+    const calls = mockApi();
+    const first = { title: 'A', type: 'feature', steps: ['Open', 'Save'], expects: ['Ready', 'Done'] };
+    const second = { title: 'B', type: 'config', stage: ['unittest'] };
+    await expect(request('caselib/import', { libID: 12, cases: [first, { ...second, steps: [1] }] }))
+      .rejects.toMatchObject({ code: 'E_INVALID_PARAM', writeOutcome: 'not-sent' });
+    expect(calls).toHaveLength(0);
+    const result = await request('caselib/import', { libID: 12, cases: [{ ...first, lib: 99, id: 45, product: 4 }, second] });
+    expect(result).toMatchObject({ status: 'success', writeOutcome: 'confirmed' });
+    const route = 'POST /caselibs/createCase';
+    const query = { libID: '12' };
+    const fields = { lib: 12, module: 0, pri: 3, precondition: '', keywords: '' };
+    expect(calls).toEqual([
+      { route, query, body: { ...fields, ...first, stage: [], stepType: ['step', 'step'] } },
+      { route, query, body: { ...fields, ...second, steps: [], expects: [], stepType: [] } },
+    ]);
+  });
+
+  test('stops 22.2 imports on the first unconfirmed row and never retries a partial write', async () => {
+    const failure = { result: 'fail', message: 'Invalid module' };
+    const calls = mockApi(failure, undefined, failure, undefined, new Response('', { status: 403 }), new Response(''));
+    const cases = ['A', 'B', 'C'].map(title => ({ title, type: 'feature' }));
+    const run = () => request('caselib/import', { libID: 12, cases }, { throwOnFail: false });
+    expect(await run()).toMatchObject({ status: 'fail', writeOutcome: 'rejected', message: 'Invalid module' });
+    expect(await run()).toMatchObject({
+      status: 'fail', writeOutcome: 'unknown', raw: { confirmed: 1, total: 3, receipt: failure },
+    });
+    await expect(run()).rejects.toMatchObject({
+      code: 'E_HTTP_ERROR', writeOutcome: 'unknown', details: { status: 403, confirmed: 1, total: 3 },
+    });
+    expect(await run()).toMatchObject({ status: 'fail', writeOutcome: 'unknown', raw: { confirmed: 0, total: 3 } });
+    expect(calls.map(call => (call.body as DataRecord).title)).toEqual(['A', 'A', 'B', 'A', 'B', 'A']);
   });
 
   test('rejects invalid scopes and incomplete batch rows before sending a request', async () => {

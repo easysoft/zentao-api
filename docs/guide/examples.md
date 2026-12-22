@@ -171,6 +171,8 @@ await request('caselib/import', {
 
 `caselib/import` 只新增结构化用例。请先把 Excel 等文件解析成 `cases` 数组。无步骤的用例也可使用 `caselib/batchCreateCase`。保存后通过 `caselib/browse` 查询用例 ID，用 `caselib/viewCase` 读取步骤，用 `testcase/update` 和 `testcase/delete` 编辑或删除用例。
 
+开源版的文件导入依赖网页上传会话，SDK 会先校验所有行，再按顺序调用 `createCase`。中途失败会停止，已保存的用例不会回滚。可从失败响应的 `raw.confirmed` 或传输异常的 `details.confirmed` 查看已确认条数。请先通过 `caselib/browse` 核对，再补充未保存的用例。商业版通过 `showImport` 一次提交所有行。
+
 `caselib/create` 在部分版本会收到空响应。SDK 会比较创建前后的库列表来确认新增 ID。若 `writeOutcome` 为 `unknown`，请先查询库列表再决定是否重试。
 
 ## 测试单关联用例并指派执行人

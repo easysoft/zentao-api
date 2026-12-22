@@ -703,7 +703,7 @@ const result = await request("caselib/batchCreateCase", {
 ```
 ## 导入结构化用例
 
-提交结构化用例及步骤，只新增用例。请先把文件内容转换为 cases 数组。
+只新增用例。请先把文件内容转换为 cases 数组。开源版逐条创建，失败时停止，请先通过 browse 核对已保存的用例。
 
 - SDK 调用：`request("caselib/import", params)`
 - HTTP：`POST /caselibs/showImport`

@@ -1,7 +1,7 @@
 import { ZentaoError } from '../misc/errors.js';
 import { assertSupportedVersion, parseZentaoVersion, supportsZentaoVersion } from '../misc/zentao-version.js';
-import { positiveID } from '../request/write-outcome.js';
-import { getWriteAttempt } from '../client/write-attempt.js';
+import { classifyWriteReceipt, positiveID } from '../request/write-outcome.js';
+import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
 import { isRecord } from '../utils/object.js';
 import { sortData } from '../utils/data.js';
 import type { ModuleActionRequest, ModuleActionRequestCallback, ModuleDefinition, SortExpr } from '../types/index.js';
@@ -52,13 +52,10 @@ function pairs(value: unknown) {
 }
 
 function caseBody(lib: number, fields: Record<string, unknown>) {
-  const { steps, stepType } = fields;
-  if (steps === undefined) return { ...fields, lib };
-  if (!Array.isArray(steps) || !steps.every(step => typeof step === 'string')) {
-    throw new ZentaoError('E_INVALID_PARAM', { param: 'steps', value: 'expected an array of strings' });
-  }
+  if (fields.steps === undefined) return { ...fields, lib };
+  const steps = stringList(fields.steps, 'steps');
   // 22.2 保存每一步时直接读取同下标的类型。缺失时可能只写入第一步，随后返回空响应。
-  const types = stepType === undefined ? steps.map(() => 'step') : stepType;
+  const types = fields.stepType === undefined ? steps.map(() => 'step') : fields.stepType;
   if (!Array.isArray(types) || types.length !== steps.length || !types.every(type => ['step', 'group', 'item'].includes(type))) {
     throw new ZentaoError('E_INVALID_PARAM', { param: 'stepType', value: 'expected one step, group or item per step' });
   }
@@ -136,45 +133,86 @@ function batchBody(importing: boolean) {
   };
 }
 
-function numberedLines(value: unknown, param: string): string {
+function stringList(value: unknown, param: string): string[] {
+  if (value === undefined) return [];
   if (!Array.isArray(value) || !value.every(item => typeof item === 'string')) {
     throw new ZentaoError('E_INVALID_PARAM', { param, value: 'expected an array of strings' });
   }
-  return value.map((line, index) => (index + 1) + '. ' + line).join('\n');
+  return value;
 }
 
-// 同一行的各列必须使用相同下标。导入只新增，不传旧用例 ID 或复用其他库的 lib。
-async function prepareBatch({ action, data, query }: ModuleActionRequest) {
-  const id = requiredID('libID', query?.libID);
+// 先校验所有行。只提取新增用例需要的字段，忽略旧用例 ID 和其他库的 lib。
+function batchRows({ action, data }: ModuleActionRequest) {
   const importing = action.name === 'import';
   const cases = data?.cases;
   if (!Array.isArray(cases) || !cases.length) throw new ZentaoError('E_INVALID_PARAM', { param: 'cases', value: 'expected a non-empty array' });
-  const rows = Array.from(cases, (row, index) => {
+  return Array.from(cases, (row, index) => {
     const param = 'cases[' + index + ']';
     if (!isRecord(row) || required.some(field => typeof row[field] !== 'string' || !row[field].trim())) {
       throw new ZentaoError('E_INVALID_PARAM', { param, value: 'expected title and type' });
     }
-    if (!Array.isArray(row.stage ?? []) || (!importing && (row.steps !== undefined || row.expects !== undefined))) {
-      throw new ZentaoError('E_INVALID_PARAM', { param, value: 'invalid stage or unsupported steps' });
+    if (!importing && (row.steps !== undefined || row.expects !== undefined)) {
+      throw new ZentaoError('E_INVALID_PARAM', { param, value: 'use caselib/import for steps' });
     }
-    if (row.expects !== undefined && (!Array.isArray(row.steps) || !Array.isArray(row.expects) || row.expects.length !== row.steps.length)) {
+    const steps = stringList(row.steps, param + '.steps');
+    const expects = stringList(row.expects, param + '.expects');
+    if (row.expects !== undefined && expects.length !== steps.length) {
       throw new ZentaoError('E_INVALID_PARAM', { param: param + '.expects', value: 'expected one result per step' });
     }
-    return row;
+    return {
+      title: row.title, type: row.type, module: row.module ?? 0, pri: row.pri ?? 3,
+      precondition: row.precondition ?? '', keywords: row.keywords ?? '',
+      stage: stringList(row.stage, param + '.stage'), steps, expects,
+    };
   });
-  const fields = {
-    title: rows.map(row => row.title), type: rows.map(row => row.type),
-    module: rows.map(row => row.module ?? 0), pri: rows.map(row => row.pri ?? 3),
-    precondition: rows.map(row => row.precondition ?? ''), keywords: rows.map(row => row.keywords ?? ''),
-    stage: rows.map(row => row.stage ?? []),
-  };
-  if (!importing) return { data: fields };
+}
+
+function batchColumns(rows: ReturnType<typeof batchRows>) {
   return {
-    data: {
-      ...fields, lib: rows.map(() => id), insert: 1, isEndPage: 1,
-      steps: rows.map(row => numberedLines(row.steps ?? [], 'steps')),
-      expects: rows.map(row => numberedLines(row.expects ?? [], 'expects')),
-    },
+    title: rows.map(row => row.title), type: rows.map(row => row.type),
+    module: rows.map(row => row.module), pri: rows.map(row => row.pri),
+    precondition: rows.map(row => row.precondition), keywords: rows.map(row => row.keywords),
+    stage: rows.map(row => row.stage),
+  };
+}
+
+function importCases(requestJSON: ModuleActionRequestCallback): ModuleActionRequestCallback {
+  return async info => {
+    const write = getWriteAttempt(info);
+    if (write) write.phase = 'preparing';
+    const id = requiredID('libID', info.request.query?.libID);
+    const rows = batchRows(info.request);
+    if (info.version && parseZentaoVersion(info.version).edition) {
+      const lines = (values: string[]) => values.map((line, index) => (index + 1) + '. ' + line).join('\n');
+      const body = {
+        ...batchColumns(rows), lib: rows.map(() => id), insert: 1, isEndPage: 1,
+        steps: rows.map(row => lines(row.steps)), expects: rows.map(row => lines(row.expects)),
+      };
+      return requestJSON(trackWrite({ ...info, body }, write));
+    }
+
+    // 开源版 showImport 依赖网页上传会话。逐条创建能保留步骤，失败时停止，绝不重发。
+    const request = { ...info.request, path: '/caselibs/createCase' };
+    let receipt: unknown;
+    for (const [index, row] of rows.entries()) {
+      try {
+        receipt = await requestJSON(trackWrite({ ...info, request, body: caseBody(id, row) }, write));
+      } catch (error) {
+        if (!index) throw error;
+        if (write) write.outcome = 'unknown';
+        if (!(error instanceof ZentaoError)) throw error;
+        throw new ZentaoError(error.code, error.params, {
+          ...(isRecord(error.details) ? error.details : { cause: error.details }), confirmed: index, total: rows.length,
+        });
+      }
+      const outcome = classifyWriteReceipt(receipt);
+      if (outcome === 'confirmed') continue;
+      if (!index && outcome === 'rejected') return receipt;
+      if (write) write.outcome = 'unknown';
+      const message = 'caselib/import: ' + index + ' of ' + rows.length + ' confirmed. Check caselib/browse before retrying.';
+      return { status: 'fail', message, confirmed: index, total: rows.length, receipt };
+    }
+    return receipt;
   };
 }
 
@@ -257,12 +295,15 @@ export function caselibModule(requestJSON: ModuleActionRequestCallback) {
       },
       {
         ...inLibrary, name: 'batchCreateCase', display: '批量创建库内用例', type: 'action', resultType: 'text',
-        path: '/caselibs/batchCreateCase', resultGetter: 'message', requestBody: batchBody(false), beforeRequest: prepareBatch,
+        path: '/caselibs/batchCreateCase', resultGetter: 'message', requestBody: batchBody(false),
+        beforeRequest: async command => ({
+          query: { libID: requiredID('libID', command.query?.libID) }, data: batchColumns(batchRows(command)),
+        }),
       },
       {
         ...inLibrary, name: 'import', display: '导入结构化用例', type: 'action', resultType: 'text',
-        description: '提交结构化用例及步骤，只新增用例。请先把文件内容转换为 cases 数组。',
-        path: '/caselibs/showImport', resultGetter: 'message', requestBody: batchBody(true), beforeRequest: prepareBatch,
+        description: '只新增用例。请先把文件内容转换为 cases 数组。开源版逐条创建，失败时停止，请先通过 browse 核对已保存的用例。',
+        path: '/caselibs/showImport', resultGetter: 'message', requestBody: batchBody(true), request: importCases(requestJSON),
       },
     ],
   } as const satisfies ModuleDefinition;
