@@ -104,6 +104,13 @@ describe('task effort API v2', () => {
     });
   });
 
+  test.each([{ objectID: 13 }, { objectType: 'bug' }, { deleted: 1 }])(
+    'rejects a list containing an unrelated or deleted effort: %p', async patch => {
+      mockEfforts({ status: 'success', task, efforts: [effort, { ...effort, id: 53, ...patch }] });
+      await expect(request('effort/list', { taskID: 12 })).rejects.toMatchObject({ code: 'E_API_FAILED' });
+    },
+  );
+
   test('submits aligned hour columns for single and batch entries, including explicit zero left', async () => {
     const calls = mockEfforts();
     const last = { ...fields, date: '2026-11-03', work: 'Finish', consumed: 2.75, left: 0 };
@@ -175,7 +182,7 @@ describe('task effort API v2', () => {
     await expect(request('effort/update', { id: 47, ...fields, data: { left: ' ' } })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
     await expect(request('effort/delete', { id: 1, effortID: 47 })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
     await expect(request('effort/delete', { id: -1 })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
-    for (const efforts of [[], [fields, null], [fields, { ...fields, left: -1 }]]) {
+    for (const efforts of [[], [fields, null], [fields, { ...fields, left: -1 }], [fields, { ...fields, work: [] }]]) {
       await expect(request('effort/batchCreate', { taskID: 12, efforts })).rejects.toMatchObject({ code: 'E_INVALID_PARAM' });
     }
     expect(calls).toHaveLength(0);
