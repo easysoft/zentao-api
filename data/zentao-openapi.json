@@ -32271,6 +32271,51 @@
             }
         },
         "\/releases\/{releaseID}": {
+            "get": {
+                "tags": [
+                    "Release"
+                ],
+                "summary": "获取发布详情",
+                "description": "获取发布详情",
+                "responses": {
+                    "200": {
+                        "description": "Success response",
+                        "content": {
+                            "application\/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "status": {
+                                            "type": "string",
+                                            "description": "状态(success 成功 | fail 失败)"
+                                        },
+                                        "release": {
+                                            "type": "object",
+                                            "description": "发布详情"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
+                "security": [
+                    {
+                        "TokenAuth": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "releaseID",
+                        "in": "path",
+                        "description": "发布ID",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ]
+            },
             "put": {
                 "tags": [
                     "Release"
@@ -32351,6 +32396,29 @@
                                     "desc": {
                                         "type": "string",
                                         "description": "描述"
+                                    },
+                                    "mailto": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "description": "抄送给"
+                                    },
+                                    "releasedDate": {
+                                        "type": "string",
+                                        "description": "实际发布日期"
+                                    },
+                                    "marker": {
+                                        "type": "integer",
+                                        "description": "是否里程碑",
+                                        "format": "int32"
+                                    },
+                                    "releases": {
+                                        "type": "array",
+                                        "items": {
+                                            "type": "string"
+                                        },
+                                        "description": "关联发布ID"
                                     }
                                 },
                                 "required": [

@@ -8293,7 +8293,7 @@ export const BUILTIN_MODULES = [
     {
         name: 'release',
         display: '发布',
-        description: '发布管理，支持获取发布列表，支持获取产品下的发布、创建发布、修改发布、删除发布',
+        description: '发布管理，支持获取发布列表，支持获取产品下的发布、创建发布、获取发布详情、修改发布、删除发布',
         actions: [
             {
                 name: 'list',
@@ -8441,6 +8441,19 @@ export const BUILTIN_MODULES = [
                     },
                 },
             }, {
+                name: 'get',
+                minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
+                display: '获取发布详情',
+                type: 'get',
+                method: 'get',
+                path: '/releases/{releaseID}',
+                resultType: 'object',
+                resultObjectType: 'release',
+                resultGetter: 'release',
+                pathParams: {
+                    releaseID: '发布ID',
+                },
+            }, {
                 name: 'update',
                 minVersion: ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'],
                 display: '修改发布',
@@ -8485,6 +8498,29 @@ export const BUILTIN_MODULES = [
                             "desc": {
                                 "type": "string",
                                 "description": "描述 (HTML)"
+                            },
+                            "mailto": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "抄送给"
+                            },
+                            "releasedDate": {
+                                "type": "string",
+                                "description": "实际发布日期"
+                            },
+                            "marker": {
+                                "type": "integer",
+                                "description": "是否里程碑",
+                                "format": "int32"
+                            },
+                            "releases": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "关联发布ID"
                             }
                         },
                         "required": [
@@ -16905,6 +16941,7 @@ export type BuiltinActionMeta = {
     release: {
         list: { resultType: 'list' };
         create: { resultType: 'object' };
+        get: { resultType: 'object' };
         update: { resultType: 'object' };
         delete: { resultType: 'text' };
     };

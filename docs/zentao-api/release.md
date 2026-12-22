@@ -1,6 +1,6 @@
 # 发布 (release)
 
-发布管理，支持获取发布列表，支持获取产品下的发布、创建发布、修改发布、删除发布
+发布管理，支持获取发布列表，支持获取产品下的发布、创建发布、获取发布详情、修改发布、删除发布
 
 ## 动作概览
 
@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | `list` | 获取发布列表，支持获取产品下的发布 | `GET` | `/products/{productID}/releases` |
 | `create` | 创建发布 | `POST` | `/releases` |
+| `get` | 获取发布详情 | `GET` | `/releases/{releaseID}` |
 | `update` | 修改发布 | `PUT` | `/releases/{releaseID}` |
 | `delete` | 删除发布 | `DELETE` | `/releases/{releaseID}` |
 
@@ -168,6 +169,42 @@ const result = await request("release/create", {
   "desc": "<string>"
 });
 ```
+## 获取发布详情
+
+- SDK 调用：`request("release/get", params)`
+- HTTP：`GET /releases/{releaseID}`
+- 动作类型：`get`
+- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+
+### 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `releaseID` | 发布ID |
+
+### 查询参数
+
+无查询参数。
+
+### 请求体
+
+无请求体。
+
+### 返回值
+
+- 返回形态：`object`
+- 对象类型：`release`
+- 结果字段：`release`
+
+### SDK 示例
+
+```ts
+import { request } from 'zentao-api';
+
+const result = await request("release/get", {
+  "releaseID": 1
+});
+```
 ## 修改发布
 
 - SDK 调用：`request("release/update", params)`
@@ -222,6 +259,29 @@ Schema:
     "desc": {
       "type": "string",
       "description": "描述 (HTML)"
+    },
+    "mailto": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "抄送给"
+    },
+    "releasedDate": {
+      "type": "string",
+      "description": "实际发布日期"
+    },
+    "marker": {
+      "type": "integer",
+      "description": "是否里程碑",
+      "format": "int32"
+    },
+    "releases": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "关联发布ID"
     }
   },
   "required": [
@@ -267,7 +327,15 @@ const result = await request("release/update", {
   ],
   "status": "<string>",
   "date": "<string>",
-  "desc": "<string>"
+  "desc": "<string>",
+  "mailto": [
+    "<string>"
+  ],
+  "releasedDate": "<string>",
+  "marker": 1,
+  "releases": [
+    "<string>"
+  ]
 });
 ```
 ## 删除发布

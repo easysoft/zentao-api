@@ -172,3 +172,15 @@ test('testtask/update reads the test task before editing on 22.3 and keeps its p
     { ...detail, pri: 4, type: ['unit', 'system'], mailto: [] },
   ]);
 });
+
+test('release/update reads a release and preserves CC, builds and publication details', async () => {
+  const detail = { name: 'R1', system: 3, date: '2026-11-01', releasedDate: '2026-11-02', status: 'normal', marker: 1 };
+  const { events, bodies } = setup({ release: { ...detail, build: '5,8', mailto: 'qa,pm', builds: [{ id: 5 }] } }, '22.0');
+  await request('release/update', { id: 7, name: 'R2' });
+  await request('release/update', { id: 7, mailto: [], build: [9], marker: 0 });
+  expect(events).toEqual(['GET', 'PUT', 'GET', 'PUT']);
+  expect(bodies).toEqual([
+    { ...detail, name: 'R2', build: ['5', '8'], mailto: ['qa', 'pm'] },
+    { ...detail, marker: 0, build: [9], mailto: [] },
+  ]);
+});

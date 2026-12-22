@@ -1135,6 +1135,7 @@ describe('real ZenTao product API', () => {
     const releaseBody = { productID: requireProductID(), system: systemID, name: `${productName} release`, build: [buildID], status: 'wait', date: dateAfter(7) };
     const releaseID = await createTracked('release/create', releaseBody, 'release/delete');
     await call('release/update', { id: releaseID, ...releaseBody, name: `${releaseBody.name} updated` });
+    expect((await call('release/get', { id: releaseID })).data).toMatchObject({ name: `${releaseBody.name} updated` });
     expect((await getList('release/list', { productID: requireProductID() })).find(item => recordMatchesID(item, releaseID))?.name).toBe(`${releaseBody.name} updated`);
     await deleteTracked('release/delete', releaseID);
     await deleteTracked('testtask/delete', testID);
