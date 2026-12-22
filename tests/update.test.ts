@@ -106,8 +106,25 @@ test.each([['doc', 'doc'], ['weekly', 'report']])('%s/update keeps the original 
   await request(`${module}/update`, { id: 7, title: 'New' });
   await request(`${module}/update`, { id: 7, parent: 0, data: { keywords: '', status: 'normal' } });
   expect(bodies).toEqual([
-    { ...detail, title: 'New' },
-    { ...detail, parent: 0, keywords: '', status: 'normal' },
+    { ...detail, title: 'New', parent: module === 'doc' ? '42' : 42 },
+    { ...detail, parent: module === 'doc' ? '0' : 0, keywords: '', status: 'normal' },
+  ]);
+});
+
+test('doc/update sends root, document and module parents as strings', async () => {
+  const detail = { title: 'Old', contentType: 'html', content: '<p>Original</p>' };
+  const { bodies } = setup({ doc: { ...detail, parent: 0 } });
+  await request('doc/update', { id: 7, title: 'New' });
+  await request('doc/update', { id: 7, parent: 9, data: JSON.stringify({ parent: 18 }) });
+  await request('doc/update', { id: 7, parent: 'm_42' });
+  await request('doc/update', { id: 7, ...detail, parent: 0 }, { autoFill: false });
+  await request('doc/update', { id: 7, ...detail }, { autoFill: false });
+  expect(bodies).toEqual([
+    { ...detail, title: 'New', parent: '0' },
+    { ...detail, parent: '18' },
+    { ...detail, parent: 'm_42' },
+    { ...detail, parent: '0' },
+    detail,
   ]);
 });
 

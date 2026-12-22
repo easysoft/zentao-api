@@ -859,6 +859,13 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     });
   });
 
+  // 服务端先按字符串检查 parent 的 m_ 目录前缀，数字文档 ID 和根目录 0 也需转成字符串。
+  extendModuleAction('doc', 'update', {
+    beforeRequest: async ({ data }) => typeof data?.parent === 'number'
+      ? { data: { ...data, parent: String(data.parent) } }
+      : {},
+  });
+
   // 获取文档详情时支持将文档原始 JSON 内容转换为 Markdown
   extendModuleAction('doc', 'get', (action) => {
     const oldGetter = action.resultGetter;

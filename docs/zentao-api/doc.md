@@ -1999,9 +1999,8 @@ Schema:
       "description": "文档格式(doc 按Markdown处理，支持团队协同编辑 | html 旧格式，直接保存HTML，不支持团队协同编辑)"
     },
     "parent": {
-      "type": "integer",
-      "description": "父文档ID",
-      "format": "int32"
+      "type": "string",
+      "description": "父文档ID，根目录传 0，目录传 m_ 加目录ID"
     },
     "keywords": {
       "type": "string",
@@ -2054,7 +2053,7 @@ const result = await request("doc/update", {
   "title": "<string>",
   "content": "<string>",
   "contentType": "<string>",
-  "parent": 1,
+  "parent": "<string>",
   "keywords": "<string>",
   "status": "<string>",
   "type": "<string>",
