@@ -191,10 +191,10 @@ describe('module registry', () => {
     expect(getModuleAction('execution', 'executionMembers')!.pagerGetter).toBeUndefined();
   });
 
-  test('getObjectProps returns labeled property definitions for OpenAPI object modules', () => {
+  test('getObjectProps returns labeled property definitions for builtin object modules', () => {
     const objectModules = [
       'user', 'program', 'product', 'project', 'execution', 'productplan',
-      'story', 'epic', 'requirement', 'bug', 'testcase', 'task',
+      'story', 'epic', 'requirement', 'bug', 'caselib', 'testcase', 'task', 'effort',
       'issue', 'risk', 'meeting', 'feedback', 'ticket', 'system',
       'build', 'testtask', 'release', 'file', 'workflow', 'doc', 'todo', 'my',
     ];
@@ -215,6 +215,11 @@ describe('module registry', () => {
     expect(getObjectProps('user').resetToken.visibility).toBe(3);
     expect(getObjectProps('file').size.type).toBe('number');
     expect(getObjectProps('task').estimate.type).toBe('number');
+    expect(getObjectProps('caselib').desc.textType).toBe('html');
+    expect(getObjectProps('caselib').acl.enumValues).toEqual(['open', 'private']);
+    expect(getObjectProps('effort').consumed.type).toBe('number');
+    expect(getObjectProps('effort').left.type).toBe('number');
+    expect(getObjectProps('effort').work.label).toBe('工作内容');
     expect(getObjectProps('task').team.type).toBe('any');
     expect(getObjectProps('execution').projectInfo.type).toBe('object');
     expect(getObjectProps('testcase').steps.type).toBe('array');

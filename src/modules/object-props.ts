@@ -882,6 +882,22 @@ export const objectProps: Record<string, Record<string, ObjectProp>> = {
         confirmeObject: { label: '需求变动确认信息', type: 'array', description: 'IPD 列表初始化为空数组，待确认的需求 ID 和操作分别由 confirmeObjectID 和 confirmeActionType 返回。', visibility: 3 },
         deleted: { label: '已删除', type: 'number', visibility: 3 }
     },
+    caselib: {
+        id: { label: '用例库编号', type: 'number', visibility: 1 },
+        name: { label: '用例库名称', type: 'text', visibility: 1 },
+        desc: { label: '用例库描述', type: 'text', textType: 'html', visibility: 2 },
+        acl: { label: '访问控制', type: 'enum', enumValues: ['open', 'private'], visibility: 2 },
+        whitelist: { label: '白名单', type: 'text', description: '详情以逗号分隔账号，写入时传账号数组。', visibility: 2 },
+        addedBy: { label: '创建者', type: 'text', visibility: 2 },
+        addedDate: { label: '创建日期', type: 'text', visibility: 2 },
+        lastEditedBy: { label: '最后修改者', type: 'text', visibility: 2 },
+        lastEditedDate: { label: '最后修改日期', type: 'text', visibility: 2 },
+        project: { label: '所属项目', type: 'number', visibility: 3 },
+        product: { label: '所属产品', type: 'number', visibility: 3 },
+        type: { label: '类型', type: 'text', visibility: 3 },
+        order: { label: '排序', type: 'number', visibility: 3 },
+        deleted: { label: '已删除', type: 'number', visibility: 3 }
+    },
     testcase: {
         id: { label: '用例编号', type: 'any', description: '详情为数字 ID，混排场景的列表可给用例 ID 添加 case_ 前缀。', visibility: 1 },
         project: { label: '所属项目', type: 'number', visibility: 3 },
@@ -1074,6 +1090,27 @@ export const objectProps: Record<string, Record<string, ObjectProp>> = {
         hasChild: { label: '当前列表是否包含子任务', type: 'enum', enumValues: [false, true], visibility: 3 },
         canBeChanged: { label: '列表中的可修改标记', type: 'enum', enumValues: [false, true], description: 'API 请求中此标记为 true。', visibility: 3 },
         confirmeObject: { label: '需求变动确认信息', type: 'array', description: 'IPD 列表初始化为空数组，待确认的需求 ID 和操作分别由 confirmeObjectID 和 confirmeActionType 返回。', visibility: 3 },
+        deleted: { label: '已删除', type: 'number', visibility: 3 }
+    },
+    effort: {
+        id: { label: '工时记录编号', type: 'number', visibility: 1 },
+        objectID: { label: '任务编号', type: 'number', visibility: 1 },
+        account: { label: '登记人账号', type: 'text', visibility: 1 },
+        date: { label: '工作日期', type: 'text', visibility: 1 },
+        work: { label: '工作内容', type: 'text', visibility: 1 },
+        consumed: { label: '本次消耗工时', type: 'number', visibility: 1 },
+        left: { label: '预计剩余工时', type: 'number', description: '该条日志登记时的剩余工时。', visibility: 1 },
+        isLast: { label: '是否最新记录', type: 'enum', enumValues: [false, true], visibility: 2 },
+        project: { label: '所属项目', type: 'number', visibility: 2 },
+        execution: { label: '所属执行', type: 'number', visibility: 2 },
+        product: { label: '关联产品', type: 'text', visibility: 3 },
+        objectType: { label: '关联对象类型', type: 'text', visibility: 3 },
+        team: { label: '团队', type: 'number', visibility: 3 },
+        begin: { label: '开始时间', type: 'text', visibility: 3 },
+        end: { label: '结束时间', type: 'text', visibility: 3 },
+        vision: { label: '界面', type: 'text', visibility: 3 },
+        extra: { label: '附加信息', type: 'text', visibility: 3 },
+        order: { label: '工序', type: 'number', visibility: 3 },
         deleted: { label: '已删除', type: 'number', visibility: 3 }
     },
     issue: {
