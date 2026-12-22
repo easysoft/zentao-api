@@ -377,3 +377,22 @@ test('workflow/updateLabel stops before writing incomplete filter or order rows'
   await expect(rename()).rejects.toMatchObject({ code: 'E_API_FAILED' });
   expect(events).toEqual(['GET', 'GET']);
 });
+
+test.each(['22.4', '23.1'])('system/update preserves description and child applications on %s', async version => {
+  const { events, bodies } = setup({ system: { name: 'Old', children: '3,4', desc: 'Details', integrated: 1 } }, version);
+  await request('system/update', { id: 7, name: 'New' });
+  await request('system/update', { id: 7, children: [], data: { desc: '' } });
+  expect(events).toEqual(['GET', 'PUT', 'GET', 'PUT']);
+  expect(bodies).toEqual([
+    { name: 'New', children: ['3', '4'], desc: 'Details' },
+    { name: 'Old', children: [], desc: '' },
+  ]);
+});
+
+test('system/update still accepts a complete request on servers without system/get', async () => {
+  const { events, bodies } = setup({}, '22.3');
+  await request('system/update', { id: 7, name: 'New', children: [], desc: 'Details' });
+  await expect(request('system/update', { id: 7, name: 'New' })).rejects.toMatchObject({ code: 'E_MISSING_PARAM' });
+  expect(events).toEqual(['PUT']);
+  expect(bodies).toEqual([{ name: 'New', children: [], desc: 'Details' }]);
+});

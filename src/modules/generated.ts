@@ -7761,7 +7761,7 @@ export const BUILTIN_MODULES = [
     {
         name: 'system',
         display: '应用',
-        description: '应用管理，支持获取应用列表，支持获取产品下的应用、创建应用、修改应用',
+        description: '应用管理，支持获取应用列表，支持获取产品下的应用、创建应用、获取应用详情、修改应用',
         actions: [
             {
                 name: 'list',
@@ -7860,6 +7860,19 @@ export const BUILTIN_MODULES = [
                         "name": "smart-20261016055323",
                         "desc": "smart-20261016055323"
                     },
+                },
+            }, {
+                name: 'get',
+                minVersion: ['22.4', 'biz13.4', 'max8.4', 'ipd5.4'],
+                display: '获取应用详情',
+                type: 'get',
+                method: 'get',
+                path: '/systems/{systemID}',
+                resultType: 'object',
+                resultObjectType: 'system',
+                resultGetter: 'system',
+                pathParams: {
+                    systemID: '应用ID',
                 },
             }, {
                 name: 'update',
@@ -17191,6 +17204,7 @@ export type BuiltinActionMeta = {
     system: {
         list: { resultType: 'list' };
         create: { resultType: 'object' };
+        get: { resultType: 'object' };
         update: { resultType: 'object' };
     };
     build: {

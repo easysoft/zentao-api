@@ -1,5 +1,5 @@
 import { ZentaoError } from '../misc/errors.js';
-import { assertSupportedVersion } from '../misc/zentao-version.js';
+import { assertSupportedVersion, parseZentaoVersion, supportsZentaoVersion } from '../misc/zentao-version.js';
 import { getGlobalOptions } from '../misc/global-options.js';
 import type {
   ClientResponseType,
@@ -172,6 +172,8 @@ async function autoFillUpdateParams(
     (candidate) => candidate.type === 'get' && candidate.path === action.path,
   );
   if (!properties || !getAction) return params;
+  // 22.0–22.3 可以编辑应用，但没有应用详情，保持原有的完整参数提交方式。
+  if (module.name === 'system' && version && !supportsZentaoVersion(parseZentaoVersion(version), getAction.minVersion)) return params;
 
   const current = (await requestInternal(`${module.name}/${getAction.name}`, params, {
     client: options.client,

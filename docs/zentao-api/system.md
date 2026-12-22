@@ -1,6 +1,6 @@
 # 应用 (system)
 
-应用管理，支持获取应用列表，支持获取产品下的应用、创建应用、修改应用
+应用管理，支持获取应用列表，支持获取产品下的应用、创建应用、获取应用详情、修改应用
 
 ## 动作概览
 
@@ -8,6 +8,7 @@
 | --- | --- | --- | --- |
 | `list` | 获取应用列表，支持获取产品下的应用 | `GET` | `/products/{productID}/systems` |
 | `create` | 创建应用 | `POST` | `/systems` |
+| `get` | 获取应用详情 | `GET` | `/systems/{systemID}` |
 | `update` | 修改应用 | `PUT` | `/systems/{systemID}` |
 
 ## 获取应用列表，支持获取产品下的应用
@@ -144,6 +145,42 @@ const result = await request("system/create", {
   ],
   "name": "<string>",
   "desc": "<string>"
+});
+```
+## 获取应用详情
+
+- SDK 调用：`request("system/get", params)`
+- HTTP：`GET /systems/{systemID}`
+- 动作类型：`get`
+- 最低禅道版本：`22.4` / `biz13.4` / `max8.4` / `ipd5.4`
+
+### 路径参数
+
+| 参数 | 说明 |
+| --- | --- |
+| `systemID` | 应用ID |
+
+### 查询参数
+
+无查询参数。
+
+### 请求体
+
+无请求体。
+
+### 返回值
+
+- 返回形态：`object`
+- 对象类型：`system`
+- 结果字段：`system`
+
+### SDK 示例
+
+```ts
+import { request } from 'zentao-api';
+
+const result = await request("system/get", {
+  "systemID": 1
 });
 ```
 ## 修改应用

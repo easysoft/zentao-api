@@ -106,7 +106,7 @@ describe('ZenTao versions and registry filtering', () => {
 
   test('assigns historical, db, knowledge and coder version cohorts including builtin overrides', () => {
     const actions = getModuleNames().flatMap(name => getModule(name)!.actions);
-    expect(actions).toHaveLength(374);
+    expect(actions).toHaveLength(375);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(oldVersions))).toHaveLength(111);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(testtaskVersions))).toHaveLength(2);
     expect(actions.filter(action => JSON.stringify(action.minVersion) === JSON.stringify(newVersions))).toHaveLength(125);
@@ -148,6 +148,7 @@ describe('ZenTao versions and registry filtering', () => {
     const transport = spyOn(client, 'request').mockRejectedValue(new Error('Unexpected request'));
     try {
       for (const [module, action, minimums, previous] of [
+        ['system', 'get', ['22.4', 'biz13.4', 'max8.4', 'ipd5.4'], ['22.3', 'biz13.3', 'max8.3', 'ipd5.3']],
         ['story', 'submitReview', oldVersions, ['21.9', 'biz12.9', 'max7.9', 'ipd4.9']],
         ['story', 'review', latestVersions, ['22.6', 'biz13.6', 'max8.6', 'ipd5.6']],
         ['testtask', 'linkCase', testtaskVersions, ['22.1', 'biz13.1', 'max8.1', 'ipd5.1']],
