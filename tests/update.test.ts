@@ -256,3 +256,14 @@ test('testcase/update retains stages, linked cases and the original classificati
     { ...fields, title: 'Old', stage: [], linkCase: [], keywords: '', scene: 0 },
   ]);
 });
+
+test('todo/update retains priority, status and the private flag', async () => {
+  const detail = { name: 'Old', date: '20261210', type: 'custom', pri: 1, private: 1, status: 'doing' };
+  const { bodies } = setup({ todo: { ...detail, id: 7, account: 'dev' } });
+  await request('todo/update', { id: 7, name: 'New' });
+  await request('todo/update', { id: 7, pri: 3, data: { private: 0, status: 'wait' } });
+  expect(bodies).toEqual([
+    { ...detail, name: 'New' },
+    { ...detail, pri: 3, private: 0, status: 'wait' },
+  ]);
+});

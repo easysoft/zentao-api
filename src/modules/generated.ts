@@ -11640,6 +11640,20 @@ export const BUILTIN_MODULES = [
                             "desc": {
                                 "type": "string",
                                 "description": "待办详情 (HTML)"
+                            },
+                            "pri": {
+                                "type": "integer",
+                                "description": "优先级",
+                                "format": "int32"
+                            },
+                            "private": {
+                                "type": "integer",
+                                "description": "是否私有",
+                                "format": "int32"
+                            },
+                            "status": {
+                                "type": "string",
+                                "description": "待办状态"
                             }
                         },
                         "required": [
