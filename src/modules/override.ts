@@ -403,6 +403,17 @@ export function applyBuiltinOverrides(request: typeof moduleRequest): void {
     },
   });
 
+  // 完成表单接受 left，但服务端生成的完成日志仍会把剩余工时记为 0。
+  extendModuleAction('task', 'finish', {
+    requestBody: {
+      schema: {
+        properties: {
+          left: { type: 'number', format: 'float', minimum: 0, description: '任务预计剩余工时。完成时自动生成的工时记录中剩余为 0。' },
+        },
+      },
+    },
+  });
+
   // 产品描述是字符串；仅修正该字段，保留上游 OpenAPI 数据和其他请求体字段。
   for (const actionName of ['create', 'update']) {
     extendModuleAction('product', actionName, (action) => {

@@ -38,6 +38,23 @@ afterEach(() => {
 });
 
 describe('task effort API v2', () => {
+  test('forwards left on task start and finish only when explicitly provided', async () => {
+    const calls = mockEfforts();
+    const realStarted = '2026-11-02 09:00:00';
+    const params = { id: 12, realStarted, finishedDate: '2026-11-02 10:00:00', currentConsumed: 1 };
+    await request('task/start', { id: 12, realStarted, consumed: 1, left: 6 });
+    await request('task/finish', { ...params, left: 4.5 });
+    await request('task/finish', { ...params, left: 4, data: { left: 0 } });
+    await request('task/finish', params);
+    expect(calls[0].body).toMatchObject({ left: 6 });
+    expect(calls[1].route).toBe('PUT /zentao/api.php/v2/tasks/12/finish');
+    expect(calls[1].body).toMatchObject({ left: 4.5, currentConsumed: 1 });
+    expect(calls[2].body).toMatchObject({ left: 0 });
+    expect(calls[3].body).not.toHaveProperty('left');
+    expect(getModuleActionParams('task', 'finish').find(field => field.name === 'left'))
+      .toMatchObject({ role: 'body', type: 'number', required: false });
+  });
+
   test('exposes the CRUD and batch actions on supported editions only', async () => {
     const calls = mockEfforts();
     expectTypeOf<'effort' | 'effort/47' | 'effort/create' | 'effort/batchCreate' | 'effort/update' | 'effort/delete'>()

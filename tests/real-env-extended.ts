@@ -108,6 +108,33 @@ export function registerExtendedRealEnvTests(ctx: RealEnvContext): void {
     await deleteTracked('task/delete', taskID);
   }, 60000);
 
+  test('distinguishes explicit task left from the generated finish effort', async () => {
+    const taskID = await createTracked('task/create', {
+      executionID: execution(), name: name() + ' finish left', type: 'devel', assignedTo: account(), estimate: 9,
+    }, 'task/delete');
+    const realStarted = date(0) + ' 00:00:00';
+    const start = name() + ' start';
+    const finish = name() + ' finish';
+    await call('task/start', { id: taskID, realStarted, consumed: 1, left: 6, comment: start });
+    const startLog = (await getList('effort/list', { taskID })).find(row => row.work === start);
+    const startID = positiveID(startLog?.id);
+    track('effort/delete', startID);
+    expect(Number(startLog?.left)).toBe(6);
+    await call('task/finish', {
+      id: taskID, currentConsumed: 1, realStarted, finishedDate: realStarted, left: 4.5, comment: finish,
+    });
+    const finishLog = (await getList('effort/list', { taskID })).find(row => row.work === finish);
+    const finishID = positiveID(finishLog?.id);
+    track('effort/delete', finishID);
+    const task = await getRecord('task/get', taskID);
+    expect(task.status).toBe('done');
+    expect(Number(task.left)).toBe(4.5);
+    expect(Number(finishLog?.left)).toBe(0);
+    await deleteTracked('effort/delete', finishID);
+    await deleteTracked('effort/delete', startID);
+    await deleteTracked('task/delete', taskID);
+  }, 60000);
+
   test('creates and updates a product application', async () => {
     const title = `${name()} extra application`;
     const response = await call('system/create', { productID: product(), name: title, integrated: 0, children: [] });

@@ -735,6 +735,12 @@ Schema:
     "comment": {
       "type": "string",
       "description": "备注"
+    },
+    "left": {
+      "type": "number",
+      "format": "float",
+      "minimum": 0,
+      "description": "任务预计剩余工时。完成时自动生成的工时记录中剩余为 0。"
     }
   },
   "required": [
@@ -774,7 +780,8 @@ const result = await request("task/finish", {
   "consumed": 1,
   "realStarted": "<string>",
   "finishedDate": "<string>",
-  "comment": "<string>"
+  "comment": "<string>",
+  "left": 1
 });
 ```
 ## 启动任务
