@@ -125,9 +125,11 @@ await request('effort/update', { id: 123, work: '联调登录和注销接口' },
 const revised = await request('effort/123');
 ```
 
-一次登记多条时，使用 `effort/batchCreate` 并传 `{ taskID, efforts: [{ date, work, consumed, left }, ...] }`。以上操作使用禅道 API v2 的任务工时接口，适用于开源版 22.0、Biz 13.0、Max 8.0、IPD 5.0 及各系列更高版本。
+一次登记多条时，使用 `effort/batchCreate` 并传 `{ taskID, efforts: [{ date, work, consumed, left }, ...] }`。以上操作适用于开源版 22.0、Biz 12.7.1、Max 8.0、IPD 5.0 及各系列更高版本。
 
 禅道会根据工时记录重新计算任务消耗和状态。对单人任务，最新记录的 `left` 会影响任务当前剩余工时。登记时填写 `0` 可能完成任务，删除最后一条记录可能让任务恢复为未开始。请在调用 `effort/delete` 前核对工时记录 ID。
+
+Biz 12.7.1 的任务工时删除接口会因剩余工时的返回类型报错。SDK 在该版本使用 `DELETE /efforts/{effortID}`，需要日志删除权限。删除最后一条工时后，任务消耗归零，状态和剩余工时可能保留原值。
 
 `task/start` 和 `task/finish` 都支持显式传入 `left`。IPD 6.1 上，单人任务完成后，任务详情保留传入的 `left`，自动生成的完成日志将剩余工时记为 `0`。要登记尚未完成的工作，请用 `effort/create`。
 

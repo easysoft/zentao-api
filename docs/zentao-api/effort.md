@@ -20,7 +20,7 @@
 - SDK 调用：`request("effort/list", params)`
 - HTTP：`GET /tasks/{taskID}/recordWorkhour`
 - 动作类型：`list`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -59,7 +59,7 @@ const result = await request("effort/list", {
 - SDK 调用：`request("effort/get", params)`
 - HTTP：`GET /tasks/{effortID}/editEffort`
 - 动作类型：`get`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -97,7 +97,7 @@ const result = await request("effort/get", {
 - SDK 调用：`request("effort/create", params)`
 - HTTP：`POST /tasks/{taskID}/recordWorkhour`
 - 动作类型：`create`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -181,7 +181,7 @@ const result = await request("effort/create", {
 - SDK 调用：`request("effort/batchCreate", params)`
 - HTTP：`POST /tasks/{taskID}/recordWorkhour`
 - 动作类型：`action`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -288,7 +288,7 @@ const result = await request("effort/batchCreate", {
 - SDK 调用：`request("effort/update", params)`
 - HTTP：`PUT /tasks/{effortID}/editEffort`
 - 动作类型：`update`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 
@@ -370,12 +370,12 @@ const result = await request("effort/update", {
 ```
 ## 删除工时
 
-删除最后一条工时可能使任务恢复为未开始。
+删除最后一条工时可能使任务恢复为未开始。Biz 12.7.1 使用日志删除权限，删除后任务可能仍为进行中。
 
 - SDK 调用：`request("effort/delete", params)`
 - HTTP：`DELETE /tasks/{effortID}/deleteWorkhour`
 - 动作类型：`delete`
-- 最低禅道版本：`22.0` / `biz13.0` / `max8.0` / `ipd5.0`
+- 最低禅道版本：`22.0` / `biz12.7.1` / `max8.0` / `ipd5.0`
 
 ### 路径参数
 

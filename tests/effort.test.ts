@@ -61,14 +61,30 @@ describe('task effort API v2', () => {
       .toMatchTypeOf<BuiltinRequestName>();
     expectTypeOf<RequestResultFor<'effort/list'>>().toEqualTypeOf<DataRecord[]>();
     expectTypeOf<RequestResultFor<'effort/47'>>().toEqualTypeOf<DataRecord>();
-    for (const version of ['22.0', 'biz13.0', 'max8.0', 'ipd5.0']) {
+    for (const version of ['22.0', 'biz12.7.1', 'biz13.0', 'max8.0', 'ipd5.0']) {
       expect(getModule('effort', { version })?.actions).toHaveLength(6);
     }
     expect(getModuleActionParams('effort', 'create').map(field => field.name))
       .toEqual(['taskID', 'date', 'work', 'consumed', 'left']);
-    setGlobalOptions({ version: 'biz12.7.1' });
+    setGlobalOptions({ version: 'biz12.7' });
     await expect(request('effort/list', { taskID: 12 })).rejects.toMatchObject({ code: 'E_UNSUPPORTED_ZENTAO_VERSION' });
     expect(calls).toHaveLength(0);
+  });
+
+  test('uses Biz 12.7.1 log deletion only for a verified task effort and never retries a failed write', async () => {
+    const calls = mockEfforts(detail, saved, detail, new Response('', { status: 500 }),
+      { ...detail, effort: { ...effort, objectType: 'bug' } }, detail, saved);
+    setGlobalOptions({ version: 'biz12.7.1' });
+    expect(await request('effort/delete', { id: 47 })).toMatchObject({ status: 'success', writeOutcome: 'confirmed' });
+    await expect(request('effort/delete', { id: 47 })).rejects.toMatchObject({ code: 'E_HTTP_ERROR', writeOutcome: 'unknown' });
+    await expect(request('effort/delete', { id: 47 })).rejects.toMatchObject({ code: 'E_API_FAILED', writeOutcome: 'not-sent' });
+    setGlobalOptions({ version: 'biz13.0' });
+    await request('effort/delete', { id: 47 });
+    const read = { route: 'GET /zentao/api.php/v2/tasks/47/editEffort', query: { effortID: '47' } };
+    const legacy = { route: 'DELETE /zentao/api.php/v2/efforts/47', query: { effortID: '47', confirm: 'yes', from: 'list' } };
+    expect(calls).toMatchObject([read, legacy, read, legacy, read, read,
+      { route: 'DELETE /zentao/api.php/v2/tasks/47/deleteWorkhour', query: { effortID: '47', confirm: 'yes' } },
+    ]);
   });
 
   test('requests scoped workhours with a site referer and converts ID maps to ordered lists', async () => {

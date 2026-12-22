@@ -1,13 +1,14 @@
-import { getWriteAttempt } from '../client/write-attempt.js';
+import { getWriteAttempt, trackWrite } from '../client/write-attempt.js';
 import { ZentaoError } from '../misc/errors.js';
 import { getGlobalOptions } from '../misc/global-options.js';
+import { parseZentaoVersion } from '../misc/zentao-version.js';
 import { positiveID } from '../request/write-outcome.js';
 import { sortData } from '../utils/data.js';
 import { isRecord } from '../utils/object.js';
 import { parseRequestData } from './resolve.js';
 import type { ModuleActionRequest, ModuleActionRequestCallback, ModuleDefinition } from '../types/index.js';
 
-const minVersion = ['22.0', 'biz13.0', 'max8.0', 'ipd5.0'];
+const minVersion = ['22.0', 'biz12.7.1', 'max8.0', 'ipd5.0'];
 const taskRoute = { path: '/tasks/{taskID}/recordWorkhour', pathParams: { taskID: '任务 ID' } };
 const editPath = '/tasks/{effortID}/editEffort';
 const properties = {
@@ -97,7 +98,7 @@ function effortList(data: unknown, params: Record<string, unknown>) {
 
 type JsonRequest = (info: Parameters<ModuleActionRequestCallback>[0], headers?: HeadersInit) => Promise<unknown>;
 
-/** 使用各版本共有的任务工时控制器，不依赖商业版的个人日志模块。 */
+/** 通过任务工时控制器读取和维护工时记录。 */
 export function effortModule(requestJSON: JsonRequest) {
   const read: ModuleActionRequestCallback = async info => {
     const raw = await requestJSON(info);
@@ -125,6 +126,15 @@ export function effortModule(requestJSON: JsonRequest) {
       });
       if (!isRecord(current) || current.status === 'fail') {
         throw new ZentaoError('E_API_FAILED', { message: 'Cannot verify an active task effort.' }, current);
+      }
+      // Biz 12.7.1 的 deleteWorkhour 返回剩余工时字符串触发 PHP TypeError。
+      // 用日志模块的删除入口重算任务工时。from=list 要求返回 JSON，不重试删除。
+      if (command.action.type === 'delete' && info.version) {
+        const { edition, parts } = parseZentaoVersion(info.version);
+        if (edition === 'biz' && parts[0] === 12) {
+          const request = { ...command, path: '/efforts/' + command.id, query: { ...command.query, from: 'list' } };
+          return requestJSON(trackWrite({ ...info, request }, attempt));
+        }
       }
     }
     return requestJSON(info);
@@ -192,7 +202,7 @@ export function effortModule(requestJSON: JsonRequest) {
       },
       {
         ...byID, name: 'delete', display: '删除工时', type: 'delete', resultType: 'text', path: '/tasks/{effortID}/deleteWorkhour',
-        description: '删除最后一条工时可能使任务恢复为未开始。', resultGetter: 'message', request: write,
+        description: '删除最后一条工时可能使任务恢复为未开始。Biz 12.7.1 使用日志删除权限，删除后任务可能仍为进行中。', resultGetter: 'message', request: write,
       },
     ],
   } as const satisfies ModuleDefinition;
