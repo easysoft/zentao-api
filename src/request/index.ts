@@ -125,6 +125,31 @@ function fillTestcaseSteps(
   params.data = typeof params.data === 'string' ? JSON.stringify(body) : body;
 }
 
+// 标签详情按行返回条件和排序。编辑按列提交，显式替换一组时不能混入旧行。
+function fillWorkflowLabel(
+  params: Record<string, unknown>, data: Record<string, unknown> | undefined, current: Record<string, unknown>,
+): void {
+  const supplied = (key: string) => explicitBodyFieldSource(params, data, key);
+  const { params: filters, orderBy } = current;
+  if ((supplied('type')?.type ?? current.type) === 'data' && Array.isArray(filters) && filters.length
+    && !['fields', 'operators', 'values', 'values2'].some(supplied)) {
+    if (!filters.every(row => isRecord(row) && row.field && row.operator)) {
+      throw new ZentaoError('E_API_FAILED', { message: 'Invalid filters in workflow/getLabel.' });
+    }
+    params.fields = filters.map(row => row.field);
+    params.operators = filters.map(row => row.operator);
+    params.values = filters.map(row => row.value);
+    if (filters.some(row => row.operator === 'between')) params.values2 = filters.map(row => row.value2 ?? '');
+  }
+  if (Array.isArray(orderBy) && orderBy.length && !supplied('orderFields') && !supplied('orderTypes')) {
+    if (!orderBy.every(row => isRecord(row) && row.field && row.type)) {
+      throw new ZentaoError('E_API_FAILED', { message: 'Invalid orderBy in workflow/getLabel.' });
+    }
+    params.orderFields = orderBy.map(row => row.field);
+    params.orderTypes = orderBy.map(row => row.type);
+  }
+}
+
 /**
  * 在执行 `update` 动作前，用当前对象的现值填充用户未显式传入的 body 字段。
  *
@@ -160,6 +185,7 @@ async function autoFillUpdateParams(
   const data = parseRequestData(params.data);
   const filled: Record<string, unknown> = { ...params };
   const testcase = module.name === 'testcase' && action.name === 'update';
+  if (module.name === 'workflow' && action.name === 'updateLabel') fillWorkflowLabel(filled, data, current);
   for (const key of Object.keys(properties)) {
     // An upload uid identifies this save and must never be copied from a previous edit.
     if (key === 'uid') continue;

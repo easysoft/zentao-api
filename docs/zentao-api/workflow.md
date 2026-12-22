@@ -1719,6 +1719,31 @@ Schema:
         "type": "string"
       },
       "description": "数据标签的条件值列表。"
+    },
+    "values2": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "区间条件的上限"
+    },
+    "orderFields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "排序字段"
+    },
+    "orderTypes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "排序方向"
+    },
+    "sql": {
+      "type": "string",
+      "description": "SQL 条件"
     }
   }
 }
@@ -1764,7 +1789,17 @@ const result = await request("workflow/updateLabel", {
   ],
   "values": [
     "<string>"
-  ]
+  ],
+  "values2": [
+    "<string>"
+  ],
+  "orderFields": [
+    "<string>"
+  ],
+  "orderTypes": [
+    "<string>"
+  ],
+  "sql": "<string>"
 });
 ```
 ## 修改工作流数据表

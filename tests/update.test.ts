@@ -336,3 +336,44 @@ test('workflow/updateField preserves the stored default, length, rules and value
     { ...detail, default: '', rules: '', isValue: 0 },
   ]);
 });
+
+test('workflow/updateLabel preserves data filters, both range limits and sort order on rename', async () => {
+  const { bodies } = setup({ label: {
+    type: 'data', label: 'Old', params: [
+      { field: 'deleted', operator: 'equal', value: '0' },
+      { field: 'amount', operator: 'between', value: '10', value2: '25' },
+    ], orderBy: [{ field: 'amount', type: 'desc' }, { field: 'id', type: 'asc' }],
+  } });
+  await request('workflow/updateLabel', { labelID: 7, label: 'New' });
+  await request('workflow/updateLabel', { labelID: 7, data: {
+    fields: ['name'], operators: ['equal'], values: ['New'], orderFields: [], orderTypes: [],
+  } });
+  expect(bodies).toEqual([
+    {
+      type: 'data', label: 'New', fields: ['deleted', 'amount'], operators: ['equal', 'between'],
+      values: ['0', '10'], values2: ['', '25'], orderFields: ['amount', 'id'], orderTypes: ['desc', 'asc'],
+    },
+    { type: 'data', label: 'Old', fields: ['name'], operators: ['equal'], values: ['New'], orderFields: [], orderTypes: [] },
+  ]);
+});
+
+test('workflow/updateLabel retains a SQL condition without adding data filters', async () => {
+  const { bodies } = setup({ label: { type: 'sql', label: 'Old', params: [], sql: 'amount > 5', orderBy: [] } });
+  await request('workflow/updateLabel', { labelID: 7, label: 'New' });
+  await request('workflow/updateLabel', { labelID: 7, sql: 'amount > 10' });
+  expect(bodies).toEqual([
+    { type: 'sql', label: 'New', sql: 'amount > 5' },
+    { type: 'sql', label: 'Old', sql: 'amount > 10' },
+  ]);
+});
+
+test('workflow/updateLabel stops before writing incomplete filter or order rows', async () => {
+  const label = { type: 'data', label: 'Old', params: [{ field: 'id' }] as unknown[], orderBy: [] as unknown[] };
+  const { events } = setup({ label });
+  const rename = () => request('workflow/updateLabel', { labelID: 7, label: 'New' });
+  await expect(rename()).rejects.toMatchObject({ code: 'E_API_FAILED' });
+  label.params = [{ field: 'id', operator: 'equal', value: '7' }];
+  label.orderBy = [null];
+  await expect(rename()).rejects.toMatchObject({ code: 'E_API_FAILED' });
+  expect(events).toEqual(['GET', 'GET']);
+});

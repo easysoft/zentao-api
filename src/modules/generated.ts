@@ -9739,6 +9739,31 @@ export const BUILTIN_MODULES = [
                                     "type": "string"
                                 },
                                 "description": "数据标签的条件值列表。"
+                            },
+                            "values2": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "区间条件的上限"
+                            },
+                            "orderFields": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "排序字段"
+                            },
+                            "orderTypes": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "排序方向"
+                            },
+                            "sql": {
+                                "type": "string",
+                                "description": "SQL 条件"
                             }
                         }
                     },
