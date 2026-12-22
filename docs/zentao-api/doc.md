@@ -1997,6 +1997,27 @@ Schema:
     "contentType": {
       "type": "string",
       "description": "文档格式(doc 按Markdown处理，支持团队协同编辑 | html 旧格式，直接保存HTML，不支持团队协同编辑)"
+    },
+    "parent": {
+      "type": "integer",
+      "description": "父文档ID",
+      "format": "int32"
+    },
+    "keywords": {
+      "type": "string",
+      "description": "关键词"
+    },
+    "status": {
+      "type": "string",
+      "description": "文档状态"
+    },
+    "type": {
+      "type": "string",
+      "description": "文档类型"
+    },
+    "isDeliverable": {
+      "type": "string",
+      "description": "是否为交付物"
     }
   },
   "required": [
@@ -2032,7 +2053,12 @@ const result = await request("doc/update", {
   "moduleID": 1,
   "title": "<string>",
   "content": "<string>",
-  "contentType": "<string>"
+  "contentType": "<string>",
+  "parent": 1,
+  "keywords": "<string>",
+  "status": "<string>",
+  "type": "<string>",
+  "isDeliverable": "<string>"
 });
 ```
 ## 修改文档库目录

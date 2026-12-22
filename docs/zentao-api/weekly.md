@@ -245,6 +245,15 @@ Schema:
     "comment": {
       "type": "string",
       "description": "编辑备注。"
+    },
+    "parent": {
+      "type": "integer",
+      "description": "父文档ID",
+      "format": "int32"
+    },
+    "keywords": {
+      "type": "string",
+      "description": "关键词"
     }
   }
 }
@@ -281,7 +290,9 @@ const result = await request("weekly/update", {
   "type": "<string>",
   "content": "<string>",
   "rawContent": "<string>",
-  "comment": "<string>"
+  "comment": "<string>",
+  "parent": 1,
+  "keywords": "<string>"
 });
 ```
 ## 删除项目周报

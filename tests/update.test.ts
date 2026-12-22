@@ -99,3 +99,14 @@ test('does not write the Markdown preview over a collaborative document snapshot
   await request('doc/update', { id: 7, data: JSON.stringify({ content: '# New body' }) });
   expect(bodies).toEqual([{ title: 'Draft', content: '# New body', contentType: 'doc' }]);
 });
+
+test.each([['doc', 'doc'], ['weekly', 'report']])('%s/update keeps the original parent, keywords and draft status', async (module, key) => {
+  const detail = { title: 'Draft', parent: 42, keywords: 'a,b', status: 'draft', type: 'text', content: '<p>HTML</p>', contentType: 'html' };
+  const { bodies } = setup({ [key]: { ...detail, id: 7, editedBy: 'test', files: [1] } });
+  await request(`${module}/update`, { id: 7, title: 'New' });
+  await request(`${module}/update`, { id: 7, parent: 0, data: { keywords: '', status: 'normal' } });
+  expect(bodies).toEqual([
+    { ...detail, title: 'New' },
+    { ...detail, parent: 0, keywords: '', status: 'normal' },
+  ]);
+});
