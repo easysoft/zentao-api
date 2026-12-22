@@ -123,3 +123,15 @@ test('task/update keeps CC, keywords and effort without moving the task', async 
   await request('task/update', { id: 7, mailto: [], data: { left: 0, keywords: '' } });
   expect(bodies[1]).toMatchObject({ mailto: [], left: 0, keywords: '' });
 });
+
+test.each(['story', 'epic', 'requirement'])('%s/update retains CC, keywords and source information', async module => {
+  const detail = {
+    title: 'Old', source: 'customer', sourceNote: 'Original request', keywords: 'iOS,Android',
+    feedbackBy: 'Tester', notifyEmail: 'qa@example.test', assignedTo: 'dev',
+  };
+  const { bodies } = setup({ [module]: { ...detail, mailto: 'qa,pm', reviewedBy: 'admin', openedBy: 'reporter' } });
+  await request(`${module}/update`, { id: 7, title: 'New' });
+  expect(bodies[0]).toEqual({ ...detail, title: 'New', mailto: ['qa', 'pm'] });
+  await request(`${module}/update`, { id: 7, sourceNote: '', data: JSON.stringify({ mailto: [], keywords: '' }) });
+  expect(bodies[1]).toMatchObject({ sourceNote: '', mailto: [], keywords: '' });
+});

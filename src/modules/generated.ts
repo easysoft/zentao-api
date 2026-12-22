@@ -2803,6 +2803,29 @@ export const BUILTIN_MODULES = [
                             "assignedTo": {
                                 "type": "string",
                                 "description": "指派给"
+                            },
+                            "mailto": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "抄送给"
+                            },
+                            "keywords": {
+                                "type": "string",
+                                "description": "关键词"
+                            },
+                            "sourceNote": {
+                                "type": "string",
+                                "description": "来源备注"
+                            },
+                            "feedbackBy": {
+                                "type": "string",
+                                "description": "反馈者"
+                            },
+                            "notifyEmail": {
+                                "type": "string",
+                                "description": "通知邮箱"
                             }
                         },
                         "required": [
@@ -3247,6 +3270,29 @@ export const BUILTIN_MODULES = [
                             "assignedTo": {
                                 "type": "string",
                                 "description": "指派给"
+                            },
+                            "mailto": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "抄送给"
+                            },
+                            "keywords": {
+                                "type": "string",
+                                "description": "关键词"
+                            },
+                            "sourceNote": {
+                                "type": "string",
+                                "description": "来源备注"
+                            },
+                            "feedbackBy": {
+                                "type": "string",
+                                "description": "反馈者"
+                            },
+                            "notifyEmail": {
+                                "type": "string",
+                                "description": "通知邮箱"
                             }
                         },
                         "required": [
@@ -3644,6 +3690,29 @@ export const BUILTIN_MODULES = [
                             "assignedTo": {
                                 "type": "string",
                                 "description": "指派给"
+                            },
+                            "mailto": {
+                                "type": "array",
+                                "items": {
+                                    "type": "string"
+                                },
+                                "description": "抄送给"
+                            },
+                            "keywords": {
+                                "type": "string",
+                                "description": "关键词"
+                            },
+                            "sourceNote": {
+                                "type": "string",
+                                "description": "来源备注"
+                            },
+                            "feedbackBy": {
+                                "type": "string",
+                                "description": "反馈者"
+                            },
+                            "notifyEmail": {
+                                "type": "string",
+                                "description": "通知邮箱"
                             }
                         },
                         "required": [
