@@ -37,6 +37,37 @@ test.each([false, true])('a disconnected autoFill GET never starts the object PU
   } finally { await server.stop(true); }
 });
 
+test.each([false, true])('autoFill rejects invalid details before uploading or writing (raw=%p)', async raw => {
+  const received: string[] = [];
+  let reply: Record<string, unknown>;
+  const server = Bun.serve({
+    hostname: '127.0.0.1', port: 0,
+    fetch(req) {
+      received.push(`${req.method} ${new URL(req.url).pathname}`);
+      return Response.json(reply);
+    },
+  });
+  try {
+    const client = new ZentaoClient(server.url.href);
+    for (const sample of [
+      { status: 'fail', message: 'denied' }, { status: 'success' },
+      ...[null, [], {}, 7, 'text', false, { id: 8, pri: 1, mailto: 'alice' }].map(bug => ({ status: 'success', bug })),
+    ]) {
+      reply = sample;
+      received.length = 0;
+      const onWriteOutcome = mock<(outcome: WriteOutcome) => void>();
+      await expect(request('bug/update', { id: 7, title: 'new', steps: '<img src="screenshot">' }, {
+        client, raw, autoFill: true, fileResolver: { screenshot: { blob: new Blob(['image']) } }, onWriteOutcome,
+      })).rejects.toMatchObject({
+        code: 'E_API_FAILED', writeOutcome: 'not-sent',
+        message: expect.stringContaining(sample.status === 'fail' ? 'denied' : 'bug/update'),
+      });
+      expect(received).toEqual(['GET /api.php/v2/bugs/7']);
+      expect(onWriteOutcome.mock.calls).toEqual([['not-sent']]);
+    }
+  } finally { await server.stop(true); }
+});
+
 test.each([false, true])('a plain create whose POST loses its receipt has an unknown outcome (raw=%p)', async raw => {
   const { server, received, client } = disconnectAfterReading();
   const onWriteOutcome = mock<(outcome: WriteOutcome) => void>();

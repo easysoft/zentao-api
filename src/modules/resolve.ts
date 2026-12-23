@@ -116,7 +116,7 @@ function coerceValue(value: unknown, type: string | undefined, paramName: string
 }
 
 /** 解析路径占位符的取值：scope 列表前缀、对象 ID，以及默认值补齐。 */
-function resolvePathValues(
+export function resolvePathValues(
   moduleName: string,
   action: ModuleAction,
   params: Record<string, unknown>,

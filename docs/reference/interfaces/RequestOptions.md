@@ -14,7 +14,7 @@
 | Property | Type | Description | Inherited from |
 | ------ | ------ | ------ | ------ |
 | <a id="property-actionassistant"></a> `actionAssistant?` | [`ActionAssistant`](../type-aliases/ActionAssistant.md) | 本次操作辅助工具标记；覆盖全局和客户端默认值，对象整体替换，undefined 表示继承，空字符串表示关闭。 | - |
-| <a id="property-autofill"></a> `autoFill?` | `boolean` | 是否在执行 `update` 操作时自动填充未传入的字段。 设为 `true` 后，会先 GET 当前对象，把用户未显式传入（含 `params.data`）且 动作 body schema 中声明的字段用现值补齐，再发起 PUT，避免禅道用空值覆盖未提交字段。 因此只需传想修改的字段即可。仅对 `type: 'update'` 且模块存在 `type: 'get'` 动作时生效。 只有模块中存在与 update 路径相同的 GET 动作时才会预取；否则直接发送更新请求。 不传时回落到全局 `autoFill`，默认 false。 | - |
+| <a id="property-autofill"></a> `autoFill?` | `boolean` | 是否在执行 `update` 操作时自动填充未传入的字段。 设为 `true` 后，会先 GET 当前对象，把用户未显式传入（含 `params.data`）且 动作 body schema 中声明的字段用现值补齐，再发起 PUT，避免禅道用空值覆盖未提交字段。 预读返回无效详情或详情 ID 与更新目标不符时，抛出 `E_API_FAILED` 并中止写入。 仅对 `type: 'update'` 且模块中存在同路径详情动作的请求生效。 不传时回落到全局 `autoFill`，默认 false。 | - |
 | <a id="property-client"></a> `client?` | [`ZentaoClient`](../classes/ZentaoClient.md) | 本次调用使用的客户端；优先级高于全局客户端。 | - |
 | <a id="property-continueonfileresolveerror"></a> `continueOnFileResolveError?` | `boolean` | 解析失败时，将该图片替换为原 alt 的纯文本，缺省时取原路径，记录警告并继续保存。默认 false，在上传前中止。 | [`FileHandlingOptions`](FileHandlingOptions.md).[`continueOnFileResolveError`](FileHandlingOptions.md#property-continueonfileresolveerror) |
 | <a id="property-continueonfileuploaderror"></a> `continueOnFileUploadError?` | `boolean` | 上传或读取本地文件失败后是否标注 HTML 并继续主请求，默认 true。 | [`FileHandlingOptions`](FileHandlingOptions.md).[`continueOnFileUploadError`](FileHandlingOptions.md#property-continueonfileuploaderror) |

@@ -82,9 +82,9 @@ export interface RequestOptions extends ProcessListOptions, FileHandlingOptions 
    *
    * 设为 `true` 后，会先 GET 当前对象，把用户未显式传入（含 `params.data`）且
    * 动作 body schema 中声明的字段用现值补齐，再发起 PUT，避免禅道用空值覆盖未提交字段。
-   * 因此只需传想修改的字段即可。仅对 `type: 'update'` 且模块存在 `type: 'get'` 动作时生效。
+   * 预读返回无效详情或详情 ID 与更新目标不符时，抛出 `E_API_FAILED` 并中止写入。
    *
-   * 只有模块中存在与 update 路径相同的 GET 动作时才会预取；否则直接发送更新请求。
+   * 仅对 `type: 'update'` 且模块中存在同路径详情动作的请求生效。
    * 不传时回落到全局 `autoFill`，默认 false。
    */
   autoFill?: boolean;

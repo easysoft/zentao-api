@@ -24,6 +24,37 @@ afterEach(() => {
   setGlobalOptions({ client: undefined, version: undefined, autoFill: undefined });
 });
 
+test('autoFill compares numeric IDs and only fills omitted writable fields', async () => {
+  const { events, bodies } = setup({ bug: { id: '7', title: 'old', pri: 2, mailto: 'dev,qa', openedBy: 'owner' } });
+  await request('bug/update', { id: 7, bugID: 8, title: 'new' });
+  expect(events).toEqual(['GET', 'PUT']);
+  expect(bodies).toEqual([{ title: 'new', pri: 2, mailto: ['dev', 'qa'] }]);
+});
+
+test.each([0, false, ''])('autoFill accepts a detail with only a falsy field (%p) and no id', async value => {
+  const { events } = setup({ bug: { custom: value } });
+  await request('bug/update', { id: 7, title: 'new' });
+  expect(events).toEqual(['GET', 'PUT']);
+});
+
+test('autoFill rejects an empty document even after doc/get adds rawContent', async () => {
+  const { events } = setup({ doc: {} });
+  await expect(request('doc/update', { docID: 7, title: 'new', content: 'new' })).rejects.toMatchObject({
+    code: 'E_API_FAILED', writeOutcome: 'not-sent', message: expect.stringContaining('doc/update'),
+  });
+  expect(events).toEqual(['GET']);
+});
+
+test.each([
+  ['testtask', { testtaskID: 7 }], ['testcase', { caseID: 7 }], ['testcase', { testcaseID: 7, caseID: 8 }],
+] as const)('autoFill checks the resolved %s path ID (%p)', async (module, params) => {
+  const { events } = setup({ [module]: { id: '8', title: 'other', name: 'other' } });
+  await expect(request(`${module}/update`, params)).rejects.toMatchObject({
+    code: 'E_API_FAILED', writeOutcome: 'not-sent', message: expect.stringContaining('ID 7'),
+  });
+  expect(events).toEqual(['GET']);
+});
+
 test.each(['product', 'execution'])('%s/update never defaults a missing acl to open', async module => {
   const params = { id: 7, name: 'new', begin: '2026-01-01', end: '2026-01-02' };
   const detail: Record<string, unknown> = { id: 7, name: 'old' };

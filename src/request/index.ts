@@ -18,7 +18,7 @@ import { findModuleAction, getModule } from '../modules/query.js';
 import type { BuiltinActionMeta as GeneratedActionMeta } from '../modules/generated.js';
 import type { CaselibAction } from '../modules/caselib.js';
 import type { EffortAction } from '../modules/effort.js';
-import { explicitBodyFieldSource, parseRequestData, resolveActionRequest } from '../modules/resolve.js';
+import { explicitBodyFieldSource, parseRequestData, resolveActionRequest, resolvePathValues } from '../modules/resolve.js';
 import { isRecord } from '../utils/object.js';
 import { prepareActionBody } from './prepare-body.js';
 import { claimFileUid, HtmlFileRequest, isolateAttachment, setFileUid } from './html-file-request.js';
@@ -173,9 +173,8 @@ function fillWorkflowLabel(
 /**
  * 在执行 `update` 动作前，用当前对象的现值填充用户未显式传入的 body 字段。
  *
- * 仅当模块存在与 update 路径相同的 `type: 'get'` 动作，且 update 动作声明了对象类型 body schema 时生效；
- * 否则原样返回参数。GET 返回失败状态时会抛出 `E_API_FAILED`，避免继续发送未补齐的 PUT；
- * GET 成功但返回非对象时跳过填充，交由后续 PUT 正常处理。
+ * 仅当模块存在与 update 路径相同的 `type: 'get'` 动作，且 update 动作声明了对象类型 body schema 时生效。
+ * 预读失败、详情无效或详情 ID 与目标不符时中止更新。
  *
  * 字段归属判断同时覆盖平铺 `params` 字段与 `params.data` 中的字段；只有 schema 中声明、
  * 用户未传且当前对象存在的字段才会被补齐，避免覆盖用户本次想修改的字段。
@@ -202,7 +201,16 @@ async function autoFillUpdateParams(
     actionAssistant: options.actionAssistant,
     throwOnFail: true,
   }, { version }) as ResponseData).data;
-  if (!isRecord(current)) return params;
+  const { id } = resolvePathValues(module.name, action, params);
+  const target = `${module.name}/${action.name}${id === undefined ? '' : ` ID ${id}`}`;
+  // doc/get 可能为缺少正文的空对象补上 rawContent: undefined。
+  if (!isRecord(current) || !Object.values(current).some(value => value !== undefined)) {
+    throw new ZentaoError('E_API_FAILED', { message: `Invalid or empty detail for ${target}.` });
+  }
+  if (id !== undefined && Object.hasOwn(current, 'id') && current.id !== undefined
+    && (typeof current.id === 'string' ? Number(current.id) : current.id) !== id) {
+    throw new ZentaoError('E_API_FAILED', { message: `Detail ID does not match ${target}.` });
+  }
 
   const data = parseRequestData(params.data);
   const filled: Record<string, unknown> = { ...params };

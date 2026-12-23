@@ -92,6 +92,8 @@ await request('product/update', { id: 1, name: '新名称' }, { autoFill: true }
 
 SDK 会先读取当前对象，用现值补齐动作支持但没有传入的字段，再提交更新。显式传入的值（包括 `params.data` 中的值）不会被改写。
 
+如果预读返回的详情缺失、为空、格式无效，或详情中的 `id` 与更新目标不符，SDK 会抛出 `E_API_FAILED`，写入状态为 `not-sent`。此时不会上传附件或提交更新。
+
 `autoFill` 只对 `type: 'update'` 的动作生效，并且同一模块要有路径相同的详情动作。不满足条件时，SDK 直接发送更新请求。底层 `client.put()` 不支持自动补齐。
 
 ## 操作辅助工具标记
