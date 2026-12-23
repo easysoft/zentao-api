@@ -8,6 +8,9 @@ import {
   ticketActivationCount,
   createRealEnvCoverage,
   cleanupRealEnvResources,
+  projectDocumentCleanup,
+  assertTemporaryProjectLibrary,
+  type RealEnvResource,
   formatRealEnvError,
   validateRealEnvResponse,
 } from './real-env-support';
@@ -64,6 +67,32 @@ describe('real environment test support', () => {
     expect(deleted).toEqual([1, 2, 3]);
     expect(result.errors).toEqual(['project/delete #2: permission denied']);
     expect(result.remaining).toEqual([resources[2]]);
+  });
+
+  test('cleans both project libraries after dependent fixtures and leaves unrelated libraries alone', () => {
+    const resources: RealEnvResource[] = [
+      { createdBy: 'doc/createTeamLib', requestName: 'doc/deleteLib', id: 10 },
+      { createdBy: 'doc/createProjectLib', requestName: 'doc/deleteLib', id: 11 },
+      { createdBy: 'doc/createProjectModule', requestName: 'doc/deleteModule', id: 12 },
+      { createdBy: 'doc/createProjectDoc', requestName: 'doc/delete', id: 13 },
+      { createdBy: 'doc/createProjectLib', requestName: 'doc/deleteLib', id: 14 },
+      { createdBy: 'doc/createProjectDoc', requestName: 'doc/delete', id: 15 },
+      { createdBy: 'deliverable/create', requestName: 'deliverable/delete', id: 16 },
+      { createdBy: 'nc/createProject', requestName: 'nc/delete', id: 17 },
+      { createdBy: 'baseline/create', requestName: 'baseline/delete', id: 18 },
+    ];
+    expect(projectDocumentCleanup(resources).map(item => item.id)).toEqual([18, 17, 16, 13, 15, 12, 11, 14]);
+    // A failure after deleting the references and first document leaves only the outstanding resources.
+    const pending = resources.filter(item => ![18, 17, 16, 13].includes(item.id));
+    expect(projectDocumentCleanup(pending).map(item => item.id)).toEqual([15, 12, 11, 14]);
+  });
+
+  test('requires a matching project, run marker, ID and non-main flag for project library deletion', () => {
+    const lib = { id: '11', project: 3, name: 'run project documents library updated', main: '0' };
+    expect(() => assertTemporaryProjectLibrary(lib, 11, 3, 'run')).not.toThrow();
+    for (const change of [{ id: 12 }, { project: 4 }, { main: 1 }, { main: undefined }, { name: 'old project documents' }]) {
+      expect(() => assertTemporaryProjectLibrary({ ...lib, ...change }, 11, 3, 'run')).toThrow('Cannot verify');
+    }
   });
 
   test('reads zero and reactivated ticket counts without treating missing or blank values as zero', () => {

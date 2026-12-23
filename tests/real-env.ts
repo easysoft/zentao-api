@@ -18,6 +18,8 @@ import { registerExtendedRealEnvTests } from './real-env-extended';
 import {
   createRealEnvLogger,
   cleanupRealEnvResources,
+  projectDocumentCleanup,
+  assertTemporaryProjectLibrary,
   type RealEnvResource,
   resolveRealEnvRuntimeOptions,
   resolveProductWorkflow,
@@ -32,7 +34,7 @@ const ENV_FILES = ['.env.local', 'env.local'] as const;
 let runtimeOptions = resolveRealEnvRuntimeOptions();
 const logger = createRealEnvLogger();
 const coverage = createRealEnvCoverage(getModuleNames().flatMap(name => getModule(name)!.actions.map(action => `${name}/${action.name}`)));
-const extraCreated: { requestName: `${string}/${string}`; id: number }[] = [];
+const extraCreated: RealEnvResource[] = [];
 const retainedResources: { api: string; id?: number; name?: string; reason: string }[] = [];
 const listParams = { recPerPage: 1000, pageID: 1 };
 
@@ -300,6 +302,16 @@ async function createTracked(
   lookup?: LookupByField,
 ): Promise<number> {
   const moduleName = deleteName.split('/')[0];
+  if (!lookup && requestName === 'doc/createProjectLib') {
+    lookup = { requestName: 'doc/projectLibs', params: { projectID: requireProjectID() }, field: 'name', value: String(params.name) };
+  }
+  if (!lookup && (requestName === 'doc/createProjectModule' || requestName === 'doc/createProjectDoc')) {
+    const doc = requestName === 'doc/createProjectDoc';
+    lookup = {
+      requestName: doc ? 'doc/projectDocs' : 'doc/projectModules', params: { projectID: requireProjectID(), libID: params.libID },
+      field: doc ? 'title' : 'name', value: String(doc ? params.title : params.name),
+    };
+  }
   if (!lookup && moduleName !== 'doc' && moduleName !== 'workflow' && !deleteName.endsWith('Module')) {
     lookup = {
       requestName: moduleName === 'todo' ? 'my/todos' : `${moduleName}/list`,
@@ -314,14 +326,14 @@ async function createTracked(
   }
   try {
     const id = await createEntity(requestName, requestName, params, undefined, lookup);
-    extraCreated.push({ requestName: deleteName, id });
+    extraCreated.push({ requestName: deleteName, id, createdBy: requestName });
     return id;
   } catch (error) {
     // A failed response can follow a successful write. Recover only this run's uniquely named fixture for cleanup.
     if (lookup) {
       try {
         const id = await findCreatedID(lookup);
-        if (id) extraCreated.push({ requestName: deleteName, id });
+        if (id) extraCreated.push({ requestName: deleteName, id, createdBy: requestName });
       } catch (lookupError) {
         logger.info('Could not recover the created fixture for cleanup', { api: requestName, name: lookup.value, error: (lookupError as Error).message });
       }
@@ -330,11 +342,19 @@ async function createTracked(
   }
 }
 
+async function removeResource({ requestName, id, createdBy }: RealEnvResource): Promise<void> {
+  if (createdBy === 'doc/createProjectLib') {
+    assertTemporaryProjectLibrary(await getRecord('doc/getLib', id), id, requireProjectID(), productName);
+  }
+  await apiRequest(`Cleanup ${requestName}`, requestName, { id });
+}
+
 async function deleteTracked(requestName: `${string}/${string}`, id: number): Promise<void> {
   if (runtimeOptions.keepTestData) return;
-  await call(requestName, { id });
   const index = extraCreated.findIndex(item => item.requestName === requestName && item.id === id);
-  if (index >= 0) extraCreated.splice(index, 1);
+  if (index < 0) return;
+  await removeResource(extraCreated[index]);
+  extraCreated.splice(index, 1);
 }
 
 async function getRecord(requestName: `${string}/${string}`, id: number): Promise<Record<string, unknown>> {
@@ -480,8 +500,9 @@ describe('real ZenTao product API', () => {
       }
 
       logger.info('Cleaning up real environment test data', summarizeCreatedData());
-      const cleanup = await cleanupRealEnvResources(resources, async ({ requestName, id }) => {
-        try { await apiRequest(`Cleanup ${requestName}`, requestName, { id }); }
+      const cleanup = await cleanupRealEnvResources(resources, async resource => {
+        const { requestName, id } = resource;
+        try { await removeResource(resource); }
         catch (error) {
           if (!['epic/delete', 'requirement/delete'].includes(requestName)
             || !(error as Error).message.includes('Missing required parameter: storyID')) throw error;
@@ -1374,6 +1395,8 @@ describe('real ZenTao product API', () => {
   });
 
   test('closes the temporary execution, project and product after all dependent scenarios', async () => {
+    // A closed project rejects library deletion. Leave any failed cleanup registered for afterAll.
+    for (const { requestName, id } of projectDocumentCleanup(extraCreated)) await deleteTracked(requestName, id);
     await getList('story/list', { projectID: requireProjectID(), browseType: 'allstory' });
     await getList('execution/projectExecutions', { projectID: requireProjectID(), browseType: 'all' });
     await call('execution/close', { id: requireExecutionID(), realEnd: dateAfter(0), comment: 'Temporary lifecycle completed' });

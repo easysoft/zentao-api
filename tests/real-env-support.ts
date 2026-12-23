@@ -85,7 +85,27 @@ export function createRealEnvCoverage(actions: readonly string[]) {
   };
 }
 
-export interface RealEnvResource { requestName: `${string}/${string}`; id: number }
+export interface RealEnvResource {
+  requestName: `${string}/${string}`;
+  id: number;
+  createdBy?: `${string}/${string}`;
+}
+
+/** Only this run's project fixtures, with references removed before their documents. */
+export function projectDocumentCleanup(resources: readonly RealEnvResource[]): RealEnvResource[] {
+  const order = [
+    'baseline/create', 'nc/createProject', 'nc/createExecution', 'deliverable/create',
+    'doc/createProjectDoc', 'doc/createProjectModule', 'doc/createProjectLib',
+  ];
+  return order.flatMap(action => resources.filter(resource => resource.createdBy === action));
+}
+
+export function assertTemporaryProjectLibrary(lib: Record<string, unknown>, id: number, projectID: number, marker: string) {
+  if (positiveID(lib.id) !== id || positiveID(lib.project) !== projectID || (lib.main !== 0 && lib.main !== '0')
+    || !marker || typeof lib.name !== 'string' || !lib.name.startsWith(`${marker} `)) {
+    throw new Error(`Cannot verify temporary non-main library #${id} in project #${projectID}.`);
+  }
+}
 
 /** Keep cleaning after a failed deletion, including the product at the end of the dependency chain. */
 export async function cleanupRealEnvResources(
