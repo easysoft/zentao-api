@@ -7,6 +7,8 @@ import {
   resolveRealEnvWorkflowGroup,
   ticketActivationCount,
   createRealEnvCoverage,
+  deliverableOption,
+  RealEnvBlocked,
   cleanupRealEnvResources,
   projectDocumentCleanup,
   assertTemporaryProjectLibrary,
@@ -34,6 +36,36 @@ describe('real environment test support', () => {
     expect(() => validateRealEnvResponse({ status: 'success', data: { result: 'fail', message: 'denied' } })).toThrow('result=fail');
     expect(() => validateRealEnvResponse({ status: 'success', data: [] }, 'list')).not.toThrow();
     expect(() => validateRealEnvResponse({ status: 'success', data: { content: '<p>Document content</p>' } }, 'object')).not.toThrow();
+  });
+
+  test('only deliverable options accept either empty collection and select an ID from the project map', () => {
+    for (const data of [{}, []]) {
+      expect(() => validateRealEnvResponse({ status: 'success', data }, 'deliverableOptions')).not.toThrow();
+      expect(deliverableOption(data)).toBeUndefined();
+    }
+    expect(() => validateRealEnvResponse({ status: 'success', data: [] }, 'object')).toThrow('an object');
+    expect(deliverableOption({ 75: 'Design' })).toBe(75);
+    for (const data of [[{ id: 2 }], null, 1, 'wrong', { 0: 'None' }, { 3: 'Test', bad: 'Bad' }, { 5: {} },
+      { '3.5': 'Invalid' }, { '9007199254740992': 'Invalid' }]) {
+      expect(() => validateRealEnvResponse({ status: 'success', data }, 'deliverableOptions')).toThrow('deliverable');
+    }
+    expect(() => validateRealEnvResponse({ status: 'success', data: '<p>error</p>' }, 'deliverableOptions')).toThrow('HTML');
+    expect(() => validateRealEnvResponse({ status: 'fail', message: 'denied', data: [] }, 'deliverableOptions')).toThrow('denied');
+  });
+
+  test('distinguishes blocked scenarios from failed checks and successful calls', async () => {
+    const coverage = createRealEnvCoverage(['deliverable/options', 'deliverable/create']);
+    coverage.record('deliverable/options', 'success');
+    await coverage.runScenario('read options', async () => {});
+    await expect(coverage.runScenario('create', async () => { throw new RealEnvBlocked('no options'); })).rejects.toThrow('no options');
+    await expect(coverage.runScenario('read back', async () => { throw new Error('wrong ID'); })).rejects.toThrow('wrong ID');
+    expect(coverage.report()).toMatchObject({
+      successful: ['deliverable/options'], untested: ['deliverable/create'],
+      scenarios: [
+        { name: 'read options', outcome: 'success' }, { name: 'create', outcome: 'blocked', reason: 'no options' },
+        { name: 'read back', outcome: 'fail', reason: 'wrong ID' },
+      ],
+    });
   });
 
   test('reports every registered action and never hides a failed attempt', () => {

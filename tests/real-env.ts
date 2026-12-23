@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, describe, expect, test as bunTest } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,6 +26,7 @@ import {
   resolveRealEnvWorkflowGroup,
   ticketActivationCount,
   createRealEnvCoverage,
+  RealEnvBlocked,
   formatRealEnvError,
   validateRealEnvResponse,
 } from './real-env-support';
@@ -37,6 +38,10 @@ const coverage = createRealEnvCoverage(getModuleNames().flatMap(name => getModul
 const extraCreated: RealEnvResource[] = [];
 const retainedResources: { api: string; id?: number; name?: string; reason: string }[] = [];
 const listParams = { recPerPage: 1000, pageID: 1 };
+
+function test(name: string, run: () => Promise<void>, timeout: number) {
+  bunTest(name, () => coverage.runScenario(name, run), timeout);
+}
 
 interface RealEnvConfig {
   baseUrl: string;
@@ -148,22 +153,22 @@ function tryExtractID(data: unknown): number | undefined {
 }
 
 function requireProductID(): number {
-  if (!productID) throw new Error('Temporary product was not created.');
+  if (!productID) throw new RealEnvBlocked('Temporary product was not created.');
   return productID;
 }
 
 function requirePlanID(): number {
-  if (!created.planID) throw new Error('Temporary product plan was not created.');
+  if (!created.planID) throw new RealEnvBlocked('Temporary product plan was not created.');
   return created.planID;
 }
 
 function requireProjectID(): number {
-  if (!created.projectID) throw new Error('Temporary project was not created.');
+  if (!created.projectID) throw new RealEnvBlocked('Temporary project was not created.');
   return created.projectID;
 }
 
 function requireExecutionID(): number {
-  if (!created.executionID) throw new Error('Temporary execution was not created.');
+  if (!created.executionID) throw new RealEnvBlocked('Temporary execution was not created.');
   return created.executionID;
 }
 
@@ -280,7 +285,8 @@ async function apiRequest(
     const command = resolveActionRequest(moduleName, options.autoFill ? { ...action, requestBody: undefined } : action, params);
     route = `${action.method?.toUpperCase()} ${command.path.replace(/\/\d+(?=\/|$)/g, '/{id}')}`;
     const response = await request(requestName, params, { ...requestOptions, ...options });
-    validateRealEnvResponse(response, action.resultType === 'list' ? 'list' : action.method === 'get' ? action.resultType : undefined);
+    const resultType = action.method === 'get' || action.resultType === 'list' ? action.resultType : undefined;
+    validateRealEnvResponse(response, requestName === 'deliverable/options' ? 'deliverableOptions' : resultType);
     coverage.record(requestName, 'success', route);
     logger.result(summarizeResponse(response));
     return response;
@@ -1384,7 +1390,7 @@ describe('real ZenTao product API', () => {
   }, 60000);
 
   registerExtendedRealEnvTests({
-    call, getList, getRecord, createTracked, deleteTracked,
+    test, call, getList, getRecord, createTracked, deleteTracked,
     product: requireProductID, project: requireProjectID, execution: requireExecutionID,
     name: () => productName, account: () => actorAccount!, date: dateAfter,
     raw: (name, params) => request(name, params, { ...requestOptions, raw: true }),

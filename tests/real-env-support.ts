@@ -1,5 +1,6 @@
 import { getModuleAction } from '../src/index';
 import { positiveID } from '../src/request/write-outcome';
+import { isRecord } from '../src/utils/object';
 
 export interface RealEnvRuntimeOptions {
   keepTestData: boolean;
@@ -42,9 +43,20 @@ export function formatRealEnvError(error: unknown): string {
   } catch { return message; }
 }
 
+export function deliverableOption(data: unknown): number | undefined {
+  if (Array.isArray(data) && !data.length) return undefined;
+  if (!isRecord(data)) throw new Error('Expected a deliverable ID map or an empty array.');
+  const keys = Object.keys(data);
+  for (const key of keys) {
+    if (!/^[1-9]\d*$/.test(key) || !positiveID(key)) throw new Error(`Invalid deliverable definition ID "${key}".`);
+    if (typeof data[key] !== 'string') throw new Error(`Invalid name for deliverable definition #${key}.`);
+  }
+  return keys.length ? Number(keys[0]) : undefined;
+}
+
 export function validateRealEnvResponse(
   response: { status: string; message?: string; data?: unknown },
-  resultType?: 'list' | 'object' | 'text',
+  resultType?: 'list' | 'object' | 'text' | 'deliverableOptions',
 ): void {
   if (response.status !== 'success') throw new Error(response.message ?? 'ZenTao API returned failure.');
   if (response.data && typeof response.data === 'object' && 'result' in response.data && response.data.result === 'fail') {
@@ -54,6 +66,7 @@ export function validateRealEnvResponse(
     const text = response.data.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
     throw new Error(`Expected JSON API response, got an HTML/error page: ${text.slice(Math.max(0, text.lastIndexOf('ERROR:')), Math.max(0, text.lastIndexOf('ERROR:')) + 600)}`);
   }
+  if (resultType === 'deliverableOptions') deliverableOption(response.data);
   if (resultType === 'list' && !Array.isArray(response.data)) {
     throw new Error('Expected API data to be an array.');
   }
@@ -62,9 +75,23 @@ export function validateRealEnvResponse(
   }
 }
 
+export class RealEnvBlocked extends Error {
+  override name = 'Blocked';
+}
+
 export function createRealEnvCoverage(actions: readonly string[]) {
   const calls: { action: string; outcome: 'success' | 'fail'; route?: string; error?: string }[] = [];
+  const scenarios: { name: string; outcome: 'success' | 'fail' | 'blocked'; reason?: string }[] = [];
   return {
+    async runScenario(name: string, run: () => Promise<void>) {
+      try {
+        await run();
+        scenarios.push({ name, outcome: 'success' });
+      } catch (error) {
+        scenarios.push({ name, outcome: error instanceof RealEnvBlocked ? 'blocked' : 'fail', reason: formatRealEnvError(error) });
+        throw error;
+      }
+    },
     record(action: string, outcome: 'success' | 'fail', route?: string, error?: string) {
       if (!actions.includes(action)) throw new Error(`Unregistered API action: ${action}`);
       calls.push({ action, outcome, route, error });
@@ -80,6 +107,7 @@ export function createRealEnvCoverage(actions: readonly string[]) {
         untested: actions.filter(action => !successful.includes(action) && !failed.includes(action)).sort(),
         routes: [...new Set(calls.filter(call => call.outcome === 'success' && call.route).map(call => call.route!))].sort(),
         calls,
+        scenarios,
       };
     },
   };
