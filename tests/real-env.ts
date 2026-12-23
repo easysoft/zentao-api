@@ -14,6 +14,7 @@ import {
   type ResponseData,
 } from '../src/index';
 import { resolveActionRequest } from '../src/modules/resolve';
+import { positiveID } from '../src/request/write-outcome';
 import { registerExtendedRealEnvTests } from './real-env-extended';
 import {
   createRealEnvLogger,
@@ -21,10 +22,13 @@ import {
   projectDocumentCleanup,
   assertTemporaryProjectLibrary,
   type RealEnvResource,
+  type RetainedResource,
   resolveRealEnvRuntimeOptions,
   resolveProductWorkflow,
   resolveRealEnvWorkflowGroup,
   ticketActivationCount,
+  testRunQuery,
+  transitionEffortIDs,
   createRealEnvCoverage,
   RealEnvBlocked,
   formatRealEnvError,
@@ -36,11 +40,12 @@ let runtimeOptions = resolveRealEnvRuntimeOptions();
 const logger = createRealEnvLogger();
 const coverage = createRealEnvCoverage(getModuleNames().flatMap(name => getModule(name)!.actions.map(action => `${name}/${action.name}`)));
 const extraCreated: RealEnvResource[] = [];
-const retainedResources: { api: string; id?: number; name?: string; reason: string }[] = [];
+const retainedResources: RetainedResource[] = [];
+const cleanedResources: RealEnvResource[] = [];
 const listParams = { recPerPage: 1000, pageID: 1 };
 
 function test(name: string, run: () => Promise<void>, timeout: number) {
-  bunTest(name, () => coverage.runScenario(name, run), timeout);
+  bunTest(name, coverage.scenario(name, run), timeout);
 }
 
 interface RealEnvConfig {
@@ -53,11 +58,11 @@ interface RealEnvConfig {
   insecure?: boolean;
 }
 
-let client: ZentaoClient | undefined;
 let requestOptions: RequestOptions & { raw?: false } = {};
 let productID: number | undefined;
 let productName = '';
-let actorAccount: string | undefined;
+let authenticatedAccount: string | undefined;
+let version: string;
 let supportModuleID: number | undefined;
 
 const created = {
@@ -65,6 +70,7 @@ const created = {
   storyIDs: [] as number[],
   taskIDs: [] as number[],
   bugIDs: [] as number[],
+  systemID: undefined as number | undefined,
   planID: undefined as number | undefined,
   projectID: undefined as number | undefined,
   executionID: undefined as number | undefined,
@@ -149,7 +155,7 @@ function expectSuccess(response: ResponseData): void {
 
 function tryExtractID(data: unknown): number | undefined {
   if (!isRecord(data)) return undefined;
-  return [data.id, data.rawID, data.caseID].map(Number).find(id => Number.isSafeInteger(id) && id > 0);
+  return positiveID(data.id) ?? positiveID(data.rawID) ?? positiveID(data.caseID);
 }
 
 function requireProductID(): number {
@@ -170,6 +176,15 @@ function requireProjectID(): number {
 function requireExecutionID(): number {
   if (!created.executionID) throw new RealEnvBlocked('Temporary execution was not created.');
   return created.executionID;
+}
+
+function requireSystemID(): number {
+  if (!created.systemID) throw new RealEnvBlocked('No default application was verified for the temporary product.');
+  return created.systemID;
+}
+
+function requireAction(module: string, action: string) {
+  if (!getModuleAction(module, action, { version })) throw new RealEnvBlocked(`${module}/${action} is unavailable on ${version}.`);
 }
 
 function recordMatchesID(item: unknown, id: number): boolean {
@@ -301,13 +316,23 @@ async function call(requestName: `${string}/${string}`, params: Record<string, u
   return apiRequest(requestName, requestName, params);
 }
 
+function retain(resource: Omit<RetainedResource, 'reason' | 'marker'>, reason = 'No delete API is registered for this resource.') {
+  retainedResources.push({ ...resource, marker: productName, reason });
+}
+
+function track(requestName: RealEnvResource['requestName'], id: number, createdBy?: RealEnvResource['createdBy'], taskID?: number) {
+  if (!extraCreated.some(item => item.requestName === requestName && item.id === id)) {
+    extraCreated.push({ requestName, id, createdBy, taskID });
+  }
+}
+
 async function createTracked(
   requestName: `${string}/${string}`,
   params: Record<string, unknown>,
-  deleteName: `${string}/${string}`,
+  deleteName: `${string}/${string}` | undefined,
   lookup?: LookupByField,
 ): Promise<number> {
-  const moduleName = deleteName.split('/')[0];
+  const moduleName = deleteName?.split('/')[0];
   if (!lookup && requestName === 'doc/createProjectLib') {
     lookup = { requestName: 'doc/projectLibs', params: { projectID: requireProjectID() }, field: 'name', value: String(params.name) };
   }
@@ -318,7 +343,7 @@ async function createTracked(
       field: doc ? 'title' : 'name', value: String(doc ? params.title : params.name),
     };
   }
-  if (!lookup && moduleName !== 'doc' && moduleName !== 'workflow' && !deleteName.endsWith('Module')) {
+  if (!lookup && deleteName && moduleName && moduleName !== 'doc' && moduleName !== 'workflow' && !deleteName.endsWith('Module')) {
     lookup = {
       requestName: moduleName === 'todo' ? 'my/todos' : `${moduleName}/list`,
       params: { ...listParams, browseType: ['story', 'epic', 'requirement'].includes(moduleName) ? 'allstory' : 'all',
@@ -330,16 +355,20 @@ async function createTracked(
       value: String(params.title ?? params.name),
     };
   }
+  function register(id: number) {
+    if (deleteName) track(deleteName, id, requestName);
+    else retain({ api: requestName, id, name: lookup?.value, productID, projectID: positiveID(lookup?.params.projectID) });
+  }
   try {
     const id = await createEntity(requestName, requestName, params, undefined, lookup);
-    extraCreated.push({ requestName: deleteName, id, createdBy: requestName });
+    register(id);
     return id;
   } catch (error) {
     // A failed response can follow a successful write. Recover only this run's uniquely named fixture for cleanup.
     if (lookup) {
       try {
         const id = await findCreatedID(lookup);
-        if (id) extraCreated.push({ requestName: deleteName, id, createdBy: requestName });
+        if (id) register(id);
       } catch (lookupError) {
         logger.info('Could not recover the created fixture for cleanup', { api: requestName, name: lookup.value, error: (lookupError as Error).message });
       }
@@ -348,11 +377,13 @@ async function createTracked(
   }
 }
 
-async function removeResource({ requestName, id, createdBy }: RealEnvResource): Promise<void> {
+async function removeResource(resource: RealEnvResource): Promise<void> {
+  const { requestName, id, createdBy } = resource;
   if (createdBy === 'doc/createProjectLib') {
     assertTemporaryProjectLibrary(await getRecord('doc/getLib', id), id, requireProjectID(), productName);
   }
   await apiRequest(`Cleanup ${requestName}`, requestName, { id });
+  cleanedResources.push(resource);
 }
 
 async function deleteTracked(requestName: `${string}/${string}`, id: number): Promise<void> {
@@ -373,6 +404,22 @@ async function getList(requestName: `${string}/${string}`, params: Record<string
   const response = await call(requestName, { ...listParams, ...params });
   expect(Array.isArray(response.data)).toBe(true);
   return response.data as Record<string, unknown>[];
+}
+
+async function transitionTask(action: 'task/start' | 'task/finish', id: number, params: Record<string, unknown>) {
+  const comment = `${productName} ${action} #${id}`;
+  async function collectEfforts() {
+    const rows = await getList('effort/list', { taskID: id });
+    for (const effortID of transitionEffortIDs(rows, id, comment)) track('effort/delete', effortID, action, id);
+  }
+  try {
+    await call(action, { ...params, id, comment });
+  } catch (error) {
+    // The task endpoint can create an effort even if the write receipt is lost.
+    await collectEfforts().catch(lookupError => logger.info('Could not identify task efforts', { id, error: formatRealEnvError(lookupError) }));
+    throw error;
+  }
+  await collectEfforts();
 }
 
 async function getSupportModuleID(): Promise<number> {
@@ -409,20 +456,21 @@ async function findCreatedID(lookup: LookupByField): Promise<number | undefined>
   expectSuccess(response);
   if (!Array.isArray(response.data)) return undefined;
 
-  const record = response.data.find((item) => (
+  const matches = response.data.filter((item) => (
     isRecord(item) && String(item[lookup.field]) === lookup.value
   ));
-  return tryExtractID(record);
+  return matches.length === 1 ? tryExtractID(matches[0]) : undefined;
 }
 
 async function expectDeleteSuccess(requestName: `${string}/${string}`, id: number): Promise<void> {
   const response = await apiRequest(`Delete ${requestName}`, requestName, { id });
   expectSuccess(response);
+  cleanedResources.push({ requestName, id });
 }
 
 const config = await loadRealEnvConfig();
 runtimeOptions = resolveRealEnvRuntimeOptions();
-actorAccount = config.reviewer ?? config.account;
+const actorAccount = config.reviewer ?? config.account;
 if (!actorAccount) throw new Error('Set ZENTAO_ACCOUNT or ZENTAO_REVIEWER for real environment owners, reviewers and team members.');
 logger.environment({
   envFiles: ENV_FILES,
@@ -437,7 +485,7 @@ logger.environment({
   password: config.password,
 });
 
-client = new ZentaoClient({
+const client = new ZentaoClient({
   baseUrl: config.baseUrl,
   token: config.token,
   timeout: config.timeout,
@@ -464,9 +512,10 @@ const projectEndDate = dateAfter(45);
 const executionEndDate = dateAfter(14);
 
 describe('real ZenTao product API', () => {
-  beforeAll(async () => {
+  beforeAll(coverage.scenario('prepare the temporary product', async () => {
     productName = `zentao-api-real-${randomUUID().slice(0, 8)}`;
-    const workflow = await resolveProductWorkflow((await client!.getZentaoConfig()).version, getList);
+    version = (await client.getZentaoConfig()).version;
+    const workflow = await resolveProductWorkflow(version, getList);
     const lookup: LookupByField = {
       requestName: 'product/list', params: { ...listParams, browseType: 'all', orderBy: 'id_desc' },
       field: 'name', value: productName,
@@ -480,7 +529,7 @@ describe('real ZenTao product API', () => {
       throw error;
     }
     logger.result({ productID, productName });
-  }, 120000);
+  }), 120000);
 
   afterAll(async () => {
     const cleanupErrors: string[] = [];
@@ -513,6 +562,7 @@ describe('real ZenTao product API', () => {
           if (!['epic/delete', 'requirement/delete'].includes(requestName)
             || !(error as Error).message.includes('Missing required parameter: storyID')) throw error;
           await apiRequest('Cleanup through shared story endpoint', 'story/delete', { id });
+          cleanedResources.push({ ...resource, requestName: 'story/delete' });
         }
       });
       cleanupErrors.push(...cleanup.errors);
@@ -526,7 +576,7 @@ describe('real ZenTao product API', () => {
       }
     } finally {
       const report = { ...coverage.report(), keepTestData: runtimeOptions.keepTestData, cleanupErrors,
-        productID, productName, retainedResources, remainingResources,
+        productID, productName, cleanedResources, retainedResources, remainingResources,
         retained: runtimeOptions.keepTestData ? { ...summarizeCreatedData(), extraCreated } : undefined };
       mkdirSync('coverage', { recursive: true });
       writeFileSync('coverage/real-env.json', `${JSON.stringify(report, null, 2)}\n`);
@@ -549,6 +599,39 @@ describe('real ZenTao product API', () => {
     expect(report.untested, `Unexercised API actions: ${report.untested.join(', ')}`).toEqual([]);
     expect(report.failed, `Failed API actions: ${report.failed.join(', ')}`).toEqual([]);
   }, 300000);
+
+  test('reads the authenticated account', async () => {
+    requireAction('my', 'profile');
+    const profile = unwrapRecord((await call('my/profile')).data);
+    expect(positiveID(profile.id)).toBeDefined();
+    if (typeof profile.account !== 'string' || !profile.account.trim()) throw new Error('my/profile returned no account.');
+    if (config.account) expect(profile.account).toBe(config.account);
+    authenticatedAccount = profile.account;
+  }, 30000);
+
+  test('reads the daily work hours and effort unit', async () => {
+    requireAction('setting', 'workHours');
+    const { dailyWorkHours, effortUnit } = unwrapRecord((await call('setting/workHours')).data);
+    const hours = typeof dailyWorkHours === 'string' ? Number(dailyWorkHours) : dailyWorkHours;
+    expect(typeof hours === 'number' && Number.isFinite(hours) && hours > 0).toBe(true);
+    expect(['hour', 'day']).toContain(String(effortUnit));
+  }, 30000);
+
+  test('identifies the default application generated for the temporary product', async () => {
+    const productID = requireProductID();
+    const systems = await getList('system/list', { productID });
+    if (systems.length !== 1) throw new RealEnvBlocked('Expected one default application on the new product.');
+    const id = positiveID(systems[0].id);
+    if (!id) throw new Error('The default application has no valid ID.');
+    retain({ api: 'product/create', id, productID, name: String(systems[0].name) },
+      'The default application has no registered delete API.');
+    if (getModuleAction('system', 'get', { version })) {
+      const detail = await getRecord('system/get', id);
+      expect(Number(detail.product)).toBe(productID);
+      expect(detail.name).toBe(systems[0].name);
+    }
+    created.systemID = id;
+  }, 30000);
 
   test('reads and updates the temporary product', async () => {
     const productID = requireProductID();
@@ -627,16 +710,19 @@ describe('real ZenTao product API', () => {
     expect(recordMatchesID(firstStoryResponse.data, created.storyIDs[0])).toBe(true);
   }, 120000);
 
+  let upload: { id: number; storyID: number; bytes: Uint8Array<ArrayBuffer> } | undefined;
   test('uploads and renames a story attachment', async () => {
+    const storyID = created.storyIDs[0];
+    if (!storyID) throw new RealEnvBlocked('No temporary story is available for the attachment.');
     const uploadDir = mkdtempSync(join(tmpdir(), 'zentao-api-real-upload-'));
     const uploadPath = join(uploadDir, 'real-upload.txt');
-    const uploadContent = `zentao-api real upload ${randomUUID()}`;
+    const uploadContent = new TextEncoder().encode(`${productName} real upload ${randomUUID()}`);
     writeFileSync(uploadPath, uploadContent);
     try {
       const uploadResponse = await apiRequest('Upload file to first story', 'file/create', {
         file: uploadPath,
         objectType: 'story',
-        objectID: created.storyIDs[0],
+        objectID: storyID,
       });
       expectSuccess(uploadResponse);
       const fileID = tryExtractID(uploadResponse.data);
@@ -644,10 +730,11 @@ describe('real ZenTao product API', () => {
         throw new Error(`Could not determine uploaded file id: ${JSON.stringify(uploadResponse.data)}`);
       }
       created.fileIDs.push(fileID);
+      upload = { id: fileID, storyID, bytes: uploadContent };
       await call('file/update', { id: fileID, fileName: 'renamed-real-upload.txt' });
 
       const uploadedStoryResponse = await apiRequest('Verify uploaded story file', 'story/get', {
-        id: created.storyIDs[0],
+        id: storyID,
       });
       expectSuccess(uploadedStoryResponse);
       const story = unwrapRecord(uploadedStoryResponse.data);
@@ -658,6 +745,36 @@ describe('real ZenTao product API', () => {
       rmSync(uploadDir, { recursive: true, force: true });
     }
   }, 120000);
+
+  test('checks the attachment owner and downloaded bytes', async () => {
+    if (!upload) throw new RealEnvBlocked('The temporary story attachment was not uploaded.');
+    requireAction('file', 'get');
+    requireAction('file', 'read');
+    const file = await getRecord('file/get', upload.id);
+    expect(Number(file.id)).toBe(upload.id);
+    expect(file.objectType).toBe('story');
+    expect(Number(file.objectID)).toBe(upload.storyID);
+    const { data } = await call('file/read', { fileID: upload.id });
+    if (!(data instanceof ArrayBuffer)) throw new Error('file/read did not return binary content.');
+    expect(new Uint8Array(data)).toEqual(upload.bytes);
+  }, 60000);
+
+  test('submits and approves an independent draft story', async () => {
+    requireAction('story', 'review');
+    const reviewer = getModuleAction('my', 'profile', { version }) ? authenticatedAccount : config.account;
+    if (!reviewer) throw new RealEnvBlocked('The authenticated reviewer account is unknown.');
+    const title = `${productName} independent review`;
+    const id = await createTracked('story/create', {
+      productID: requireProductID(), title, status: 'draft', category: 'feature', spec: 'Independent draft',
+      assignedTo: reviewer, pri: 2, estimate: 2,
+    }, 'story/delete');
+    expect(await getRecord('story/get', id)).toMatchObject({ title, status: 'draft' });
+    await call('story/submitReview', { storyID: id, reviewer: [reviewer] });
+    expect((await getRecord('story/get', id)).status).toBe('reviewing');
+    await call('story/review', { storyID: id, result: 'pass' });
+    expect(await getRecord('story/get', id)).toMatchObject({ title, status: 'active' });
+    await deleteTracked('story/delete', id);
+  }, 90000);
 
   test('creates and updates a product plan', async () => {
     const productID = requireProductID();
@@ -900,24 +1017,10 @@ describe('real ZenTao product API', () => {
     expect(fieldIncludesID(firstTask.story, created.storyIDs[0])).toBe(true);
 
     const thirdTaskID = created.taskIDs[2];
-    const taskStartResponse = await apiRequest('Start third task', 'task/start', {
-      id: thirdTaskID,
-      realStarted: startDate,
-      consumed: 0,
-      left: 1,
-      comment: 'Started by real environment API test',
+    await transitionTask('task/start', thirdTaskID, { realStarted: startDate, consumed: 0, left: 1 });
+    await transitionTask('task/finish', thirdTaskID, {
+      currentConsumed: 1, consumed: 1, realStarted: startDate, finishedDate: dateAfter(1),
     });
-    expectSuccess(taskStartResponse);
-
-    const taskFinishResponse = await apiRequest('Finish third task', 'task/finish', {
-      id: thirdTaskID,
-      currentConsumed: 1,
-      consumed: 1,
-      realStarted: startDate,
-      finishedDate: dateAfter(1),
-      comment: 'Finished by real environment API test',
-    });
-    expectSuccess(taskFinishResponse);
 
     const secondTaskID = created.taskIDs[1];
     await expectDeleteSuccess('task/delete', secondTaskID);
@@ -1141,9 +1244,7 @@ describe('real ZenTao product API', () => {
   }, 60000);
 
   test('build, testtask and release CRUD with scoped lists', async () => {
-    const systems = await getList('system/list', { productID: requireProductID() });
-    const systemID = tryExtractID(systems[0]);
-    if (!systemID) throw new Error('The temporary product has no default application for build/release tests.');
+    const systemID = requireSystemID();
     await call('system/update', { id: systemID, name: `${productName} application`, children: [], desc: 'Temporary product application' });
     expect((await getList('system/list', { productID: requireProductID() })).find(item => recordMatchesID(item, systemID))?.name).toBe(`${productName} application`);
     const buildBody = { executionID: requireExecutionID(), product: requireProductID(), system: systemID,
@@ -1181,6 +1282,74 @@ describe('real ZenTao product API', () => {
     }
   }, 60000);
 
+  let assignment: { testtaskID: number; caseID: number; buildID: number; linked: boolean; assigned: boolean } | undefined;
+  test('links a dedicated case version to a separate test task', async () => {
+    requireAction('testtask', 'linkCase');
+    const productID = requireProductID();
+    const executionID = requireExecutionID();
+    const project = requireProjectID();
+    const name = `${productName} assignment build`;
+    const buildID = await createTracked('build/create', {
+      product: productID, system: requireSystemID(), executionID, name, builder: actorAccount, date: dateAfter(0),
+    }, 'build/delete', { requestName: 'build/list', params: { executionID, ...listParams }, field: 'name', value: name });
+    const title = `${productName} assignment case`;
+    const caseID = await createTracked('testcase/create', {
+      productID, project, execution: executionID, title, type: 'feature', pri: 2,
+      steps: ['Open'], expects: ['Ready'], stepType: ['step'],
+    }, 'testcase/delete');
+    const detail = await getRecord('testcase/get', caseID);
+    expect(detail.title).toBe(title);
+    const caseVersion = positiveID(detail.version);
+    if (!caseVersion) throw new Error('The new test case has no valid version.');
+    const testName = `${productName} assignment test task`;
+    const testtaskID = await createTracked('testtask/create', {
+      productID, name: testName, build: buildID, execution: executionID, type: ['integrate'],
+      owner: actorAccount, status: 'wait', begin: dateAfter(0), end: dateAfter(7),
+    }, 'testtask/delete');
+    expect((await getRecord('testtask/get', testtaskID)).name).toBe(testName);
+    assignment = { testtaskID, caseID, buildID, linked: false, assigned: false };
+    const link = await call('testtask/linkCase', { testtaskID, case: [caseID], version: [caseVersion] });
+    expect(link.writeOutcome).toBe('confirmed');
+    assignment.linked = true;
+  }, 90000);
+
+  test('assigns the linked case in its test task', async () => {
+    if (!assignment?.linked) throw new RealEnvBlocked('testtask/linkCase did not confirm the link.');
+    const { testtaskID, caseID } = assignment;
+    const result = await call('testtask/batchAssign', { testtaskID, caseIdList: [caseID], assignedTo: actorAccount });
+    expect(result.writeOutcome).toBe('confirmed');
+    assignment.assigned = true;
+  }, 60000);
+
+  test('checks the test run and records any partial link before cleanup', async () => {
+    if (!assignment) throw new RealEnvBlocked('The test task and case were not prepared.');
+    const { testtaskID, caseID, buildID, linked, assigned } = assignment;
+    // linkCase can report an error after a partial write. Only inspect this run's two verified IDs.
+    const resource = { api: 'testtask/linkCase', testtaskID, caseID, projectID: requireProjectID(), productID };
+    let rows: Record<string, unknown>[];
+    try {
+      requireAction('db', 'query');
+      const sql = testRunQuery(await getList('db/tables'), testtaskID, caseID);
+      rows = (await call('db/query', { sql, limit: 2 })).data as Record<string, unknown>[];
+    } catch (error) {
+      retain(resource, 'Test run ID could not be verified. No unlink API is registered.');
+      throw error;
+    }
+    for (const row of rows) {
+      expect(Number(row.task)).toBe(testtaskID);
+      expect(Number(row.case)).toBe(caseID);
+      const id = positiveID(row.id);
+      if (!id) throw new Error('The test run has no valid ID.');
+      retain({ ...resource, id }, 'No test run unlink API is registered.');
+    }
+    if (!linked || !assigned) throw new RealEnvBlocked('Assignment was not confirmed. Check the link and assignment results.');
+    expect(rows).toHaveLength(1);
+    expect(rows[0].assignedTo).toBe(actorAccount);
+    await deleteTracked('testtask/delete', testtaskID);
+    await deleteTracked('testcase/delete', caseID);
+    await deleteTracked('build/delete', buildID);
+  }, 60000);
+
   for (const target of ['story', 'bug', 'task'] as const) {
     test(`creates ${target} through the project route`, async () => {
       const title = `${productName} project ${target}`;
@@ -1215,9 +1384,9 @@ describe('real ZenTao product API', () => {
     const taskID = await createTracked('task/create', { executionID: requireExecutionID(), name: `${productName} transition task`,
       type: 'devel', assignedTo: actorAccount, estimate: 1 }, 'task/delete');
     expect((await getRecord('task/get', taskID)).name).toBe(`${productName} transition task`);
-    await call('task/start', { id: taskID, realStarted: dateAfter(0), consumed: 0, left: 1 });
+    await transitionTask('task/start', taskID, { realStarted: dateAfter(0), consumed: 0, left: 1 });
     expect((await getRecord('task/get', taskID)).status).toBe('doing');
-    await call('task/finish', { id: taskID, currentConsumed: 1, consumed: 1, realStarted: dateAfter(0), finishedDate: dateAfter(1) });
+    await transitionTask('task/finish', taskID, { currentConsumed: 1, consumed: 1, realStarted: dateAfter(0), finishedDate: dateAfter(1) });
     await call('task/close', { id: taskID, comment: 'Close temporary task' });
     expect((await getRecord('task/get', taskID)).status).toBe('closed');
     await call('task/activate', { id: taskID, left: 1, assignedTo: actorAccount });
@@ -1328,7 +1497,16 @@ describe('real ZenTao product API', () => {
       expect((await getRecord('doc/getLib', libID)).name).toBe(name);
       await call('doc/updateLib', { id: libID, name: `${name} library updated`, acl: scope === 'team' ? 'open' : 'default' });
       expect((await getRecord('doc/getLib', libID)).name).toBe(`${name} library updated`);
-      expectListContainsID(await getList(`doc/${scope}Libs`, parent), libID);
+      const libraries = await getList(`doc/${scope}Libs`, parent);
+      if (scope === 'product' || scope === 'project') {
+        for (const lib of libraries) {
+          const id = positiveID(lib.id);
+          if (!id || Number(lib.main) !== 1 || positiveID(lib[scope]) !== parent[`${scope}ID`]) continue;
+          retain({ api: `doc/${scope}Libs`, id, ...parent, executionID: positiveID(lib.execution) },
+            'System-managed main libraries cannot be deleted independently.');
+        }
+      }
+      expectListContainsID(libraries, libID);
       const moduleID = await createTracked(`doc/create${suffix}Module`, { ...parent, libID, name: `${name} module`, parentID: 0 }, 'doc/deleteModule');
       await call('doc/updateModule', { id: moduleID, name: `${name} module updated` });
       expectListContainsID(await getList(`doc/${scope}Modules`, { ...parent, libID }), moduleID);
@@ -1390,17 +1568,17 @@ describe('real ZenTao product API', () => {
   }, 60000);
 
   registerExtendedRealEnvTests({
-    test, call, getList, getRecord, createTracked, deleteTracked,
+    test, call, getList, getRecord, createTracked, deleteTracked, requireAction,
     product: requireProductID, project: requireProjectID, execution: requireExecutionID,
-    name: () => productName, account: () => actorAccount!, date: dateAfter,
+    name: () => productName, account: () => actorAccount, date: dateAfter,
     raw: (name, params) => request(name, params, { ...requestOptions, raw: true }),
-    track: (requestName, id) => {
-      if (!extraCreated.some(item => item.requestName === requestName && item.id === id)) extraCreated.push({ requestName, id });
-    },
-    retain: resource => retainedResources.push({ ...resource, reason: 'No delete API is registered for this resource.' }),
+    track, retain,
   });
 
   test('closes the temporary execution, project and product after all dependent scenarios', async () => {
+    for (const item of [...extraCreated].reverse()) {
+      if (item.requestName === 'effort/delete') await deleteTracked(item.requestName, item.id);
+    }
     // A closed project rejects library deletion. Leave any failed cleanup registered for afterAll.
     for (const { requestName, id } of projectDocumentCleanup(extraCreated)) await deleteTracked(requestName, id);
     await getList('story/list', { projectID: requireProjectID(), browseType: 'allstory' });

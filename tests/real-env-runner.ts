@@ -17,6 +17,7 @@ const subprocess = Bun.spawnSync({
 const reportFile = Bun.file(reportPath);
 const report = await reportFile.exists() ? await reportFile.json() : { abortedBeforeReport: true };
 const passed = subprocess.exitCode === 0 && !report.abortedBeforeReport && !report.keepTestData
+  && report.scenarios.every((scenario: { outcome: string }) => scenario.outcome === 'success')
   && report.failed.length === 0 && report.untested.length === 0 && report.cleanupErrors.length === 0;
 const result = `${JSON.stringify({ ...report, startedAt: startedAt.toISOString(),
   durationMs: Date.now() - startedAt.getTime(), exitCode: subprocess.exitCode, passed }, null, 2)}\n`;

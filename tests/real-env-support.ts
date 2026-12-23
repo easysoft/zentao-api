@@ -79,18 +79,31 @@ export class RealEnvBlocked extends Error {
   override name = 'Blocked';
 }
 
+interface RealEnvScenario {
+  name: string;
+  outcome: 'success' | 'fail' | 'blocked';
+  reason?: string;
+}
+
 export function createRealEnvCoverage(actions: readonly string[]) {
   const calls: { action: string; outcome: 'success' | 'fail'; route?: string; error?: string }[] = [];
-  const scenarios: { name: string; outcome: 'success' | 'fail' | 'blocked'; reason?: string }[] = [];
+  const scenarios: RealEnvScenario[] = [];
   return {
-    async runScenario(name: string, run: () => Promise<void>) {
-      try {
-        await run();
-        scenarios.push({ name, outcome: 'success' });
-      } catch (error) {
-        scenarios.push({ name, outcome: error instanceof RealEnvBlocked ? 'blocked' : 'fail', reason: formatRealEnvError(error) });
-        throw error;
-      }
+    scenario(name: string, run: () => Promise<void>) {
+      // Register up front so a setup failure does not leave an empty report.
+      const scenario: RealEnvScenario = { name, outcome: 'blocked', reason: 'Scenario did not run.' };
+      scenarios.push(scenario);
+      return async () => {
+        try {
+          await run();
+          scenario.outcome = 'success';
+          delete scenario.reason;
+        } catch (error) {
+          scenario.outcome = error instanceof RealEnvBlocked ? 'blocked' : 'fail';
+          scenario.reason = formatRealEnvError(error);
+          throw error;
+        }
+      };
     },
     record(action: string, outcome: 'success' | 'fail', route?: string, error?: string) {
       if (!actions.includes(action)) throw new Error(`Unregistered API action: ${action}`);
@@ -117,6 +130,34 @@ export interface RealEnvResource {
   requestName: `${string}/${string}`;
   id: number;
   createdBy?: `${string}/${string}`;
+  taskID?: number;
+}
+
+export interface RetainedResource {
+  api: string;
+  id?: number;
+  name?: string;
+  marker: string;
+  productID?: number;
+  projectID?: number;
+  executionID?: number;
+  testtaskID?: number;
+  caseID?: number;
+  reason: string;
+}
+
+export function testRunQuery(tables: Record<string, unknown>[], testtaskID: number, caseID: number): string {
+  const names = tables.map(row => row.name).filter(name => typeof name === 'string' && /^(?:[a-zA-Z0-9_]+_)?testrun$/.test(name));
+  if (names.length !== 1) throw new RealEnvBlocked('Could not identify a unique test run table for assignment verification.');
+  if (!positiveID(testtaskID) || !positiveID(caseID)) throw new Error('Expected positive test task and case IDs.');
+  return `SELECT id, task, \`case\`, assignedTo FROM \`${names[0]}\` WHERE task = ${testtaskID} AND \`case\` = ${caseID}`;
+}
+
+export function transitionEffortIDs(rows: Record<string, unknown>[], taskID: number, comment: string): number[] {
+  return rows.flatMap(row => {
+    const id = positiveID(row.id);
+    return id && row.objectType === 'task' && positiveID(row.objectID) === taskID && row.work === comment ? [id] : [];
+  });
 }
 
 /** Only this run's project fixtures, with references removed before their documents. */
@@ -176,7 +217,7 @@ export async function resolveProductWorkflow(
     const workflowGroup = positiveID(option.id);
     if (workflowGroup) return { workflowGroup };
   }
-  throw new Error('Cannot create the temporary product. No enabled, non-exclusive product workflow is available to this account.');
+  throw new RealEnvBlocked('Cannot create the temporary product. No enabled, non-exclusive product workflow is available to this account.');
 }
 
 export function resolveRealEnvWorkflowGroup(
