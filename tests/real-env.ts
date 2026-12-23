@@ -22,6 +22,7 @@ import {
   resolveRealEnvRuntimeOptions,
   resolveProductWorkflow,
   resolveRealEnvWorkflowGroup,
+  ticketActivationCount,
   createRealEnvCoverage,
   formatRealEnvError,
   validateRealEnvResponse,
@@ -266,15 +267,17 @@ async function apiRequest(
   label: string,
   requestName: `${string}/${string}`,
   params: Record<string, unknown> = {},
+  options: Pick<RequestOptions, 'autoFill'> = {},
 ): Promise<ResponseData> {
   logger.step(label, { api: requestName, ...summarizeParams(params) });
   const [moduleName, actionName] = requestName.split('/');
   const action = getModuleAction(moduleName, actionName)!;
   let route: string | undefined;
   try {
-    const command = resolveActionRequest(moduleName, action, params);
+    // Route logging must not validate an incomplete body before autoFill reads the detail.
+    const command = resolveActionRequest(moduleName, options.autoFill ? { ...action, requestBody: undefined } : action, params);
     route = `${action.method?.toUpperCase()} ${command.path.replace(/\/\d+(?=\/|$)/g, '/{id}')}`;
-    const response = await request(requestName, params, requestOptions);
+    const response = await request(requestName, params, { ...requestOptions, ...options });
     validateRealEnvResponse(response, action.resultType === 'list' ? 'list' : action.method === 'get' ? action.resultType : undefined);
     coverage.record(requestName, 'success', route);
     logger.result(summarizeResponse(response));
@@ -1194,19 +1197,38 @@ describe('real ZenTao product API', () => {
     expect((await getRecord('task/get', taskID)).status).toBe('doing');
   }, 60000);
 
+  async function renameTicket(id: number, title: string, before: Record<string, unknown>) {
+    const count = ticketActivationCount(before);
+    await apiRequest('Change only the ticket title', 'ticket/update', { id, title }, { autoFill: true });
+    const updated = await getRecord('ticket/get', id);
+    expect(updated.title).toBe(title);
+    expect(ticketActivationCount(updated)).toBe(count);
+  }
+
   for (const moduleName of ['feedback', 'ticket'] as const) {
     test(`${moduleName} CRUD and close/activate transitions`, async () => {
       const body = { product: requireProductID(), title: `${productName} ${moduleName}`, module: await getSupportModuleID(),
         type: moduleName === 'feedback' ? 'story' : 'code', desc: 'Temporary customer request', assignedTo: actorAccount, openedBuild: ['trunk'] };
       const id = await createTracked(`${moduleName}/create`, body, `${moduleName}/delete`);
-      expect((await getRecord(`${moduleName}/get`, id)).title).toBe(body.title);
-      await call(`${moduleName}/update`, { id, ...body, title: `${body.title} updated` });
-      expect((await getRecord(`${moduleName}/get`, id)).title).toBe(`${body.title} updated`);
+      const initial = await getRecord(`${moduleName}/get`, id);
+      expect(initial.title).toBe(body.title);
+      const title = `${body.title} updated`;
+      if (moduleName === 'ticket') {
+        await renameTicket(id, title, initial);
+      } else {
+        await call('feedback/update', { id, ...body, title });
+        expect((await getRecord('feedback/get', id)).title).toBe(title);
+      }
       expectListContainsID(await getList(`${moduleName}/list`, { productID: requireProductID() }), id);
       await call(`${moduleName}/close`, { id, closedReason: 'refuse', comment: 'Close temporary request' });
       expect((await getRecord(`${moduleName}/get`, id)).status).toBe('closed');
       await call(`${moduleName}/activate`, { id, assignedTo: actorAccount, comment: 'Reactivate temporary request' });
-      expect((await getRecord(`${moduleName}/get`, id)).status).not.toBe('closed');
+      const activated = await getRecord(`${moduleName}/get`, id);
+      expect(activated.status).not.toBe('closed');
+      if (moduleName === 'ticket') {
+        expect(ticketActivationCount(activated)).toBeGreaterThan(0);
+        await renameTicket(id, `${body.title} reactivated`, activated);
+      }
       await deleteTracked(`${moduleName}/delete`, id);
       if (!runtimeOptions.keepTestData) expectListExcludesID(await getList(`${moduleName}/list`, { productID: requireProductID() }), id);
     }, 60000);
@@ -1229,6 +1251,16 @@ describe('real ZenTao product API', () => {
       }, 60000);
     }
   }
+
+  test('explicitly changes the activation count of a separate ticket', async () => {
+    const body = { product: requireProductID(), title: `${productName} activation count`, module: await getSupportModuleID(),
+      type: 'code', desc: 'Temporary activation count check', assignedTo: actorAccount, openedBuild: ['trunk'] };
+    const id = await createTracked('ticket/create', body, 'ticket/delete');
+    const activatedCount = ticketActivationCount(await getRecord('ticket/get', id)) + 1;
+    await call('ticket/update', { id, ...body, activatedCount });
+    expect(ticketActivationCount(await getRecord('ticket/get', id))).toBe(activatedCount);
+    await deleteTracked('ticket/delete', id);
+  }, 60000);
 
   test('todo CRUD through the personal work list', async () => {
     const body = { date: dateAfter(0), type: 'custom', name: `${productName} todo`, begin: '0900', end: '0930', assignedTo: actorAccount, desc: 'Temporary todo' };

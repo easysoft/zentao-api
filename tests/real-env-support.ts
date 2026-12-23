@@ -108,6 +108,15 @@ export async function cleanupRealEnvResources(
   return { errors, remaining };
 }
 
+export function ticketActivationCount(ticket: Record<string, unknown>): number {
+  const value = ticket.activatedCount;
+  const count = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) {
+    throw new Error('ticket/get did not return a non-negative integer activatedCount.');
+  }
+  return count;
+}
+
 export async function resolveProductWorkflow(
   version: string,
   getList: (name: 'workflowgroup/productOptions') => Promise<Record<string, unknown>[]>,

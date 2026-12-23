@@ -5,6 +5,7 @@ import {
   resolveRealEnvRuntimeOptions,
   resolveProductWorkflow,
   resolveRealEnvWorkflowGroup,
+  ticketActivationCount,
   createRealEnvCoverage,
   cleanupRealEnvResources,
   formatRealEnvError,
@@ -63,6 +64,15 @@ describe('real environment test support', () => {
     expect(deleted).toEqual([1, 2, 3]);
     expect(result.errors).toEqual(['project/delete #2: permission denied']);
     expect(result.remaining).toEqual([resources[2]]);
+  });
+
+  test('reads zero and reactivated ticket counts without treating missing or blank values as zero', () => {
+    for (const activatedCount of [0, '0', 3, '3']) {
+      expect(ticketActivationCount({ activatedCount })).toBe(Number(activatedCount));
+    }
+    for (const activatedCount of [undefined, null, '', ' ', false, -1, '1.5', 'invalid', []]) {
+      expect(() => ticketActivationCount({ activatedCount })).toThrow('activatedCount');
+    }
   });
 
   test('selects a product workflow from this account only on supported versions', async () => {
