@@ -1,8 +1,9 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, mock, test } from 'bun:test';
 import {
   createRealEnvTestRun,
   createRealEnvLogger,
   resolveRealEnvRuntimeOptions,
+  resolveProductWorkflow,
   resolveRealEnvWorkflowGroup,
   createRealEnvCoverage,
   cleanupRealEnvResources,
@@ -62,6 +63,23 @@ describe('real environment test support', () => {
     expect(deleted).toEqual([1, 2, 3]);
     expect(result.errors).toEqual(['project/delete #2: permission denied']);
     expect(result.remaining).toEqual([resources[2]]);
+  });
+
+  test('selects a product workflow from this account only on supported versions', async () => {
+    const options = mock(async (_action: string) => [{ id: 0 }, { id: '13' }, { id: 42 }]);
+    expect(await resolveProductWorkflow('22.6', options)).toEqual({});
+    expect(await resolveProductWorkflow('ipd5.6', options)).toEqual({});
+    expect(options).not.toHaveBeenCalled();
+    expect(await resolveProductWorkflow('ipd6.1', options)).toEqual({ workflowGroup: 13 });
+    expect(options.mock.calls).toEqual([['workflowgroup/productOptions']]);
+  });
+
+  test('reports a missing product workflow and propagates option query failures without a retry', async () => {
+    await expect(resolveProductWorkflow('23.1', async () => [])).rejects.toThrow('No enabled, non-exclusive product workflow');
+    const denied = new Error('Access denied');
+    const options = mock(async () => { throw denied; });
+    await expect(resolveProductWorkflow('23.1', options)).rejects.toBe(denied);
+    expect(options).toHaveBeenCalledTimes(1);
   });
 
   test('uses a valid Scrum workflow group or an explicit environment override', () => {

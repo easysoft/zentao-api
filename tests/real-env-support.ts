@@ -1,3 +1,6 @@
+import { getModuleAction } from '../src/index';
+import { positiveID } from '../src/request/write-outcome';
+
 export interface RealEnvRuntimeOptions {
   keepTestData: boolean;
 }
@@ -103,6 +106,20 @@ export async function cleanupRealEnvResources(
     }
   }
   return { errors, remaining };
+}
+
+export async function resolveProductWorkflow(
+  version: string,
+  getList: (name: 'workflowgroup/productOptions') => Promise<Record<string, unknown>[]>,
+): Promise<{ workflowGroup?: number }> {
+  if (!getModuleAction('workflowgroup', 'productOptions', { version })) return {};
+  // The SDK already filters out paused and exclusive workflows and orders eligible IDs ascending.
+  const options = await getList('workflowgroup/productOptions');
+  for (const option of options) {
+    const workflowGroup = positiveID(option.id);
+    if (workflowGroup) return { workflowGroup };
+  }
+  throw new Error('Cannot create the temporary product. No enabled, non-exclusive product workflow is available to this account.');
 }
 
 export function resolveRealEnvWorkflowGroup(

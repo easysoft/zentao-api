@@ -20,6 +20,7 @@ import {
   cleanupRealEnvResources,
   type RealEnvResource,
   resolveRealEnvRuntimeOptions,
+  resolveProductWorkflow,
   resolveRealEnvWorkflowGroup,
   createRealEnvCoverage,
   formatRealEnvError,
@@ -436,13 +437,14 @@ const executionEndDate = dateAfter(14);
 describe('real ZenTao product API', () => {
   beforeAll(async () => {
     productName = `zentao-api-real-${randomUUID().slice(0, 8)}`;
+    const workflow = await resolveProductWorkflow((await client!.getZentaoConfig()).version, getList);
     const lookup: LookupByField = {
       requestName: 'product/list', params: { ...listParams, browseType: 'all', orderBy: 'id_desc' },
       field: 'name', value: productName,
     };
     try {
       productID = await createEntity('Create temporary product', 'product/create', {
-        name: productName, type: 'normal', acl: 'open',
+        name: productName, type: 'normal', acl: 'open', ...workflow,
       }, undefined, lookup);
     } catch (error) {
       productID ??= await findCreatedID(lookup).catch(() => undefined);
